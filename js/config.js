@@ -24,7 +24,7 @@ window.APP_CONFIG = {
 
   TOTAL_UNITS: 16,
   MAX_UNLOCKED_UNIT: 8, // หน่วยหลักที่เปิดต่อเนื่อง (1–8)
-  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8, 11 และ 12 (ล็อก 9, 10, 13–16)
+  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8, 11, 12 และ 13 (ล็อก 9, 10, 14–16)
   QUESTIONS_PER_UNIT: 10,
   PASS_SCORE_PER_UNIT: 8, // เกณฑ์ผ่าน 80% (8 จาก 10 ข้อ)
   PASS_PERCENTAGE: 80,
@@ -147,8 +147,8 @@ window.APP_CONFIG = {
       no: 13,
       moduleId: 4,
       code: "Unit 13",
-      title: "ซอฟต์แวร์และโปรโตคอลที่ใช้ในการนำเข้าข้อมูล",
-      subtitle: "ซอฟต์แวร์จัดการฐานข้อมูล DBMS การนำเข้าไฟล์ CSV/JSON การทำความสะอาดข้อมูลด้วย Power Query และโปรโตคอลรับส่งข้อมูล"
+      title: "ซอฟต์แวร์และโปรโตคอล (DBMS และระบบอัตโนมัติ)",
+      subtitle: "ซอฟต์แวร์ 3 ด่านและ DBMS โครงสร้างตาราง (Field/Record/Primary Key) ตาราง Master vs Transaction โปรโตคอล USB-HID/USB-COM/HTTP สูตร VLOOKUP + IFERROR และ Data Validation"
     },
     {
       no: 14,
