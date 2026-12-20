@@ -25,7 +25,8 @@ const list = (dir, ext) =>
 
 const cssFiles = list("css", ".css");
 const jsFiles = list("js", ".js");
-const allFiles = ["index.html", ...cssFiles, ...jsFiles];
+const htmlFiles = ["index.html", "admin.html"].filter((f) => fs.existsSync(path.join(ROOT, f)));
+const allFiles = [...htmlFiles, ...cssFiles, ...jsFiles];
 const problems = [];
 const notes = [];
 const fail = (msg) => problems.push(msg);
@@ -60,7 +61,7 @@ for (const f of cssFiles) {
   const hits = src.match(/#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\(/g) || [];
   if (hits.length) fail(`colour literals in ${f}: ${hits.slice(0, 6).join(" ")} (${hits.length})`);
 }
-for (const f of ["index.html", ...jsFiles]) {
+for (const f of [...htmlFiles, ...jsFiles]) {
   if (f === "js/certificate.js") continue; // งานศิลป์เกียรติบัตรวาดบน canvas คงเดิมตามขอบเขต
   const src = read(f);
   const hits = src.match(/#[0-9a-fA-F]{6}\b/g) || [];
@@ -70,31 +71,40 @@ for (const f of ["index.html", ...jsFiles]) {
 }
 
 /* ---------- 4. Icon sprite rules ---------- */
-const html = read("index.html");
-const sprite = (html.match(/<svg class="icon-sprite"[\s\S]*?<\/svg>/) || [""])[0];
-const symbols = sprite.match(/<symbol[\s\S]*?<\/symbol>/g) || [];
-const iconIds = new Set();
-for (const sym of symbols) {
-  const id = (sym.match(/id="([^"]+)"/) || [])[1];
-  iconIds.add(id);
-  if (!/viewBox="0 0 24 24"/.test(sym)) fail(`icon ${id}: viewBox is not 0 0 24 24`);
-  const tags = [...sym.matchAll(/<([a-z]+)[\s>]/g)].map((m) => m[1]).filter((t) => t !== "symbol");
-  const bad = tags.filter((t) => !["path", "circle", "rect", "line"].includes(t));
-  if (bad.length) fail(`icon ${id}: uses <${[...new Set(bad)].join(">, <")}>`);
-}
 const REQUIRED = ["sparkle-lg", "sparkle-sm", "sun", "moon", "book", "clock", "check", "arrow-right", "arrow-left", "bookmark", "menu", "close"];
-for (const r of REQUIRED) if (!iconIds.has(`icon-${r}`)) fail(`required icon missing: icon-${r}`);
-for (const f of ["index.html", ...jsFiles]) {
+const iconIds = new Set();
+const iconsByHtml = new Map();
+
+for (const hf of htmlFiles) {
+  const html = read(hf);
+  const sprite = (html.match(/<svg class="icon-sprite"[\s\S]*?<\/svg>/) || [""])[0];
+  const symbols = sprite.match(/<symbol[\s\S]*?<\/symbol>/g) || [];
+  const fileIcons = new Set();
+  for (const sym of symbols) {
+    const id = (sym.match(/id="([^"]+)"/) || [])[1];
+    fileIcons.add(id);
+    iconIds.add(id);
+    if (!/viewBox="0 0 24 24"/.test(sym)) fail(`${hf} icon ${id}: viewBox is not 0 0 24 24`);
+    const tags = [...sym.matchAll(/<([a-z]+)[\s>]/g)].map((m) => m[1]).filter((t) => t !== "symbol");
+    const bad = tags.filter((t) => !["path", "circle", "rect", "line"].includes(t));
+    if (bad.length) fail(`${hf} icon ${id}: uses <${[...new Set(bad)].join(">, <")}>`);
+  }
+  iconsByHtml.set(hf, fileIcons);
+  for (const r of REQUIRED) if (!fileIcons.has(`icon-${r}`)) fail(`${hf} required icon missing: icon-${r}`);
+  for (const m of html.matchAll(/href="#(icon-[a-z-]+)"/g)) if (!fileIcons.has(m[1])) fail(`${hf} references missing ${m[1]}`);
+  const svgNoAria = [...html.matchAll(/<svg class="icon[^"]*"[^>]*>/g)].filter((m) => !/aria-hidden="true"/.test(m[0])).length;
+  if (svgNoAria) notes.push(`${hf}: ${svgNoAria} decorative icons inherit aria-hidden from their wrapper`);
+  for (const m of html.matchAll(/<button[^>]*class="[^"]*icon-btn[^"]*"[^>]*>/g)) {
+    if (!/aria-label="/.test(m[0])) fail(`${hf} icon button without aria-label: ${m[0].slice(0, 80)}`);
+  }
+}
+
+for (const f of jsFiles) {
   const src = read(f);
   for (const m of src.matchAll(/href="#(icon-[a-z-]+)"/g)) if (!iconIds.has(m[1])) fail(`${f} references missing ${m[1]}`);
   for (const m of src.matchAll(/icon\("([a-z-]+)"/g)) if (!iconIds.has(`icon-${m[1]}`)) fail(`${f} icon("${m[1]}") not in sprite`);
   const legacy = (src.match(/<(polyline|polygon|ellipse)\b/g) || []).length;
   if (legacy && f !== "js/certificate.js") notes.push(`${f}: ${legacy} inline <polyline>/<polygon> shapes outside the sprite`);
-}
-const svgNoAria = [...html.matchAll(/<svg class="icon[^"]*"[^>]*>/g)].filter((m) => !/aria-hidden="true"/.test(m[0])).length;
-if (svgNoAria) notes.push(`index.html: ${svgNoAria} decorative icons inherit aria-hidden from their wrapper`);
-for (const m of html.matchAll(/<button[^>]*class="[^"]*icon-btn[^"]*"[^>]*>/g)) {
-  if (!/aria-label="/.test(m[0])) fail(`icon button without aria-label: ${m[0].slice(0, 80)}`);
 }
 
 /* ---------- 5. Classes without CSS ---------- */
@@ -105,7 +115,7 @@ const addClass = (c, f) => {
   if (!/^[a-zA-Z][\w-]*$/.test(c)) return;
   if (!used.has(c)) used.set(c, f);
 };
-for (const f of ["index.html", ...jsFiles]) {
+for (const f of [...htmlFiles, ...jsFiles]) {
   if (f.startsWith("js/curriculum")) continue;
   const src = read(f);
   for (const m of src.matchAll(/class(?:Name)?\s*=\s*["'`]([^"'`]*)["'`]/g)) {

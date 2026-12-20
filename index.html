@@ -20,9 +20,9 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=5.4" />
-  <link rel="stylesheet" href="css/base.css?v=5.4" />
-  <link rel="stylesheet" href="css/layout.css?v=5.6" />
+  <link rel="stylesheet" href="css/tokens.css?v=5.9" />
+  <link rel="stylesheet" href="css/base.css?v=5.9" />
+  <link rel="stylesheet" href="css/layout.css?v=5.9" />
   <link rel="stylesheet" href="css/home.css?v=5.4" />
   <link rel="stylesheet" href="css/simulator.css?v=5.4" />
   <link rel="stylesheet" href="css/lessons.css?v=5.4" />
@@ -226,6 +226,10 @@
     <symbol id="icon-phone" viewBox="0 0 24 24">
       <path d="M5.5 4.5H9L10.8 9L8.5 10.6A11.2 11.2 0 0 0 13.4 15.5L15 13.2L19.5 15V18.5A1.5 1.5 0 0 1 18 20A14.5 14.5 0 0 1 4 6A1.5 1.5 0 0 1 5.5 4.5Z" />
     </symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24">
+      <path d="M12 3L19.5 6V11.8C19.5 16.5 16.3 19.9 12 21.5C7.7 19.9 4.5 16.5 4.5 11.8V6L12 3Z" />
+      <path d="M9 12.2L11.2 14.4L15.5 9.8" />
+    </symbol>
   </svg>
 
   <div class="page-backdrop" aria-hidden="true"></div>
@@ -425,6 +429,10 @@
           </nav>
 
           <div class="header-actions">
+            <a id="navbar-admin-return-btn" href="admin.html" class="btn-secondary btn-sm admin-return-pill hidden" aria-label="กลับไปยังหน้าระบบผู้สอน">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-shield"></use></svg>
+              <span>หน้า Admin</span>
+            </a>
             <button id="sound-toggle-btn" type="button" class="icon-btn sound-toggle header-extra" aria-label="เปิดหรือปิดเสียงเอฟเฟกต์">
               <span class="icon-swap">
                 <svg class="icon icon-sound-on" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sound-on"></use></svg>
@@ -1269,12 +1277,12 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script src="js/config.js?v=5.8"></script>
-  <script src="js/sound.js?v=5.4"></script>
-  <script src="js/api.js?v=5.4"></script>
-  <script src="js/motion.js?v=5.4"></script>
-  <script src="js/ui.js?v=5.6"></script>
-  <script src="js/auth.js?v=5.4"></script>
+  <script src="js/config.js?v=5.9"></script>
+  <script src="js/sound.js?v=5.9"></script>
+  <script src="js/api.js?v=5.9"></script>
+  <script src="js/motion.js?v=5.9"></script>
+  <script src="js/ui.js?v=5.9"></script>
+  <script src="js/auth.js?v=5.9"></script>
   <script src="js/certificate.js?v=5.6"></script>
   <script src="js/curriculum-part1.js?v=5.5"></script>
   <script src="js/curriculum-part2.js?v=5.8"></script>

@@ -1,0 +1,1500 @@
+/* ==========================================================================
+   css/admin.css — Instructor Admin Console (Glassmorphism Grid Gradient)
+   ใช้เฉพาะโทเคนสีจาก css/tokens.css เท่านั้น ห้ามฮาร์ดโค้ดสีโดยตรง
+   ========================================================================== */
+
+/* ---------- 1. Auth screen refinements ---------- */
+.admin-auth-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-auth-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+
+.admin-back-link:hover {
+  color: var(--accent-ink);
+  background-color: var(--accent-tint);
+}
+
+.admin-auth-specs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.admin-auth-foot {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-notice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning-line);
+  background-color: var(--warning-tint);
+  color: var(--text-primary);
+}
+
+.admin-notice-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.admin-notice-text {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-body);
+}
+
+.admin-notice-text code {
+  padding: 1px 6px;
+  border-radius: var(--radius-xs);
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
+/* ---------- 2. Shell, Header & Container ---------- */
+.admin-container {
+  max-width: calc(1320px + var(--gutter) * 2);
+}
+
+.admin-header-inner {
+  max-width: calc(1320px + var(--gutter) * 2);
+}
+
+.admin-avatar-badge {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-color: var(--accent-tint);
+  border: 1px solid var(--line);
+  color: var(--accent-ink);
+}
+
+.admin-avatar-badge .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.admin-footer-link {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.admin-footer-link:hover {
+  text-decoration: underline;
+}
+
+/* ---------- 3. Status banners ---------- */
+.admin-banner-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.admin-banner-stack:empty {
+  display: none;
+}
+
+.admin-inline-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background-color: var(--surface);
+  font-size: 0.875rem;
+}
+
+.admin-inline-banner.is-info {
+  border-color: var(--accent);
+  background-color: var(--accent-tint);
+  color: var(--text-primary);
+}
+
+.admin-inline-banner.is-warn {
+  border-color: var(--warning-line);
+  background-color: var(--warning-tint);
+  color: var(--text-primary);
+}
+
+.admin-inline-banner-copy {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 280px;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.admin-inline-banner.is-info .admin-inline-banner-copy .icon {
+  color: var(--accent-ink);
+}
+
+.admin-inline-banner.is-warn .admin-inline-banner-copy .icon {
+  color: var(--warning);
+}
+
+.admin-inline-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- 4. Page Title Row (App Screen Discipline) ---------- */
+.admin-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.admin-page-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 360px;
+}
+
+.admin-page-title {
+  font-size: clamp(1.375rem, 2.2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.admin-page-finding {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 74ch;
+}
+
+.admin-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-freshness {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.admin-error-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--danger-line);
+  background-color: var(--danger-tint);
+  color: var(--danger);
+  font-size: 0.9375rem;
+}
+
+/* ---------- 5. Divided KPI Strip (No Icons / No Sparklines) ---------- */
+.admin-kpi-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  box-shadow: none;
+}
+
+.admin-kpi-strip .metric-cell {
+  padding: 20px 22px;
+  gap: 6px;
+}
+
+.admin-kpi-strip .metric-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.admin-kpi-strip .admin-kpi-lead .metric-value {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+/* ---------- 6. Overview Main Grid (Chart + Attention Queue) ---------- */
+.admin-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.admin-overview-grid > *,
+.admin-units-layout > * {
+  min-width: 0;
+}
+
+.admin-chart-card,
+.admin-attention-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: none;
+}
+
+.admin-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.admin-compact-tabs {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-auto-columns: max-content;
+  width: auto;
+}
+
+.admin-compact-tabs .segmented-tab-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.admin-check-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-body);
+  cursor: pointer;
+  user-select: none;
+}
+
+.admin-check-toggle input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* ---------- 7. SVG Bar Chart ---------- */
+.admin-chart-host {
+  position: relative;
+  width: 100%;
+  min-height: 256px;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+
+.admin-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.admin-chart-gridline {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.admin-chart-baseline {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.admin-chart-threshold {
+  stroke: var(--accent-soft);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+}
+
+.admin-chart-threshold-label {
+  fill: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+
+.admin-chart-axis-text {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-chart-col {
+  cursor: pointer;
+}
+
+.admin-chart-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-chart-bar {
+  fill: var(--accent);
+  cursor: pointer;
+  transition: opacity var(--t-fast) ease;
+}
+
+.admin-chart-bar.is-below {
+  fill: var(--danger);
+}
+
+.admin-chart-bar.is-locked {
+  fill: var(--surface-3);
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.admin-chart-bar.is-empty {
+  fill: var(--surface-3);
+}
+
+.admin-chart-bar-value {
+  fill: var(--text-body);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-chart-bar-value.is-muted {
+  fill: var(--text-muted);
+  font-weight: 400;
+}
+
+.admin-chart-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 15;
+  pointer-events: none;
+  padding: 8px 12px;
+  border-radius: var(--radius-xs);
+  background-color: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--text-primary);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: opacity var(--t-fast) ease;
+}
+
+.admin-chart-tooltip.is-visible {
+  opacity: 1;
+}
+
+.admin-chart-tooltip-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.admin-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.admin-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.admin-legend-item::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background-color: var(--surface-3);
+  border: 1px solid var(--line-strong);
+}
+
+.admin-legend-item.is-accent::before {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.admin-legend-item.is-danger::before {
+  background-color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* ---------- 8. Attention Queue List ---------- */
+.admin-attention-list {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+}
+
+.admin-attention-item {
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-attention-item:last-child {
+  border-bottom: 0;
+}
+
+.admin-attention-btn {
+  width: 100%;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 6px;
+  border-radius: var(--radius-xs);
+  text-align: left;
+  transition: background-color var(--t-fast) ease;
+}
+
+.admin-attention-btn:hover {
+  background-color: var(--surface-2);
+}
+
+.admin-attention-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-attention-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-attention-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-attention-reason {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-attention-empty {
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+
+.admin-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+/* ---------- 9. Toolbar, Search, Select & Filters ---------- */
+.admin-table-head {
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-search-box {
+  position: relative;
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.admin-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.admin-search-input,
+.admin-select,
+.admin-plain-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface);
+  color: var(--text-primary);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+}
+
+.admin-search-input {
+  padding-left: 40px;
+}
+
+.admin-search-input::placeholder,
+.admin-plain-input::placeholder {
+  color: var(--text-muted);
+}
+
+.admin-search-input:focus,
+.admin-select:focus,
+.admin-plain-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.admin-toolbar-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.admin-select {
+  width: auto;
+  min-width: 210px;
+  padding-right: 32px;
+  font-size: 0.875rem;
+}
+
+.admin-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--surface-2);
+}
+
+.admin-filter-row .filter-pill-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+}
+
+.admin-matrix-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+
+.admin-matrix-legend {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.admin-matrix-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.admin-matrix-key::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1px solid var(--line-strong);
+  background-color: var(--surface-2);
+}
+
+.admin-matrix-key.is-pass::before {
+  border-color: var(--success-line);
+  background-color: var(--success-tint);
+}
+
+.admin-matrix-key.is-fail::before {
+  border-color: var(--danger-line);
+  background-color: var(--danger-tint);
+}
+
+.admin-matrix-key.is-reading::before {
+  border-color: var(--accent);
+  background-color: var(--accent-tint);
+}
+
+/* ---------- 10. Roster Table & Identity Cells ---------- */
+.admin-student-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin-student-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.admin-student-name-btn {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--t-fast) ease;
+}
+
+.admin-student-name-btn:hover {
+  color: var(--accent-ink);
+}
+
+.admin-student-id-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.admin-progress-cell {
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.admin-progress-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.admin-progress-top strong {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-score-main {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-score-denom {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.admin-row-action-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+}
+
+/* ---------- 11. 16-Unit Score Matrix Table ---------- */
+.admin-matrix-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-matrix-table {
+  min-width: 760px;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-matrix-table th,
+.admin-matrix-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-matrix-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--surface-2);
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.admin-matrix-table th.admin-matrix-sticky,
+.admin-matrix-table td.admin-matrix-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  min-width: 210px;
+  max-width: 250px;
+  text-align: left;
+  padding-left: 16px;
+  padding-right: 14px;
+  border-right: 1px solid var(--line-strong);
+  background-color: var(--surface);
+}
+
+.admin-matrix-table th.admin-matrix-sticky {
+  z-index: 4;
+  background-color: var(--surface-2);
+}
+
+.admin-matrix-table tbody tr:hover td.admin-matrix-sticky {
+  background-color: var(--surface-2);
+}
+
+.admin-matrix-unit-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 46px;
+}
+
+.admin-matrix-unit-code {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-matrix-unit-lock {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.admin-matrix-cell-btn {
+  width: 44px;
+  height: 36px;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line);
+  background-color: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease, transform var(--t-fast) var(--ease-out);
+}
+
+.admin-matrix-cell-btn.is-pass {
+  border-color: var(--success-line);
+  background-color: var(--success-tint);
+  color: var(--success);
+}
+
+.admin-matrix-cell-btn.is-fail {
+  border-color: var(--danger-line);
+  background-color: var(--danger-tint);
+  color: var(--danger);
+}
+
+.admin-matrix-cell-btn.is-reading {
+  border-color: var(--accent);
+  background-color: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 0.6875rem;
+}
+
+.admin-matrix-cell-btn.is-locked {
+  border-style: dashed;
+  background-color: var(--surface);
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+/* ---------- 12. Unit Analytics View ---------- */
+.admin-units-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.admin-units-table {
+  min-width: 620px;
+  font-size: 0.875rem;
+}
+
+.admin-units-table th,
+.admin-units-table td {
+  padding: 12px 10px;
+}
+
+.admin-units-table th:first-child,
+.admin-units-table td:first-child {
+  padding-left: 16px;
+}
+
+.admin-units-table th:last-child,
+.admin-units-table td:last-child {
+  padding-right: 16px;
+}
+
+.admin-units-table tbody tr {
+  cursor: pointer;
+}
+
+.admin-units-table tbody tr.is-selected td {
+  background-color: var(--accent-tint);
+}
+
+.admin-unit-select-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 165px;
+  text-align: left;
+}
+
+.admin-unit-select-btn:hover .admin-unit-name-text {
+  color: var(--accent-ink);
+}
+
+.admin-unit-code-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-unit-name-text {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  transition: color var(--t-fast) ease;
+}
+
+.admin-pass-bar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 96px;
+}
+
+.admin-pass-bar-track {
+  width: 78px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface-3);
+  overflow: hidden;
+}
+
+.admin-pass-bar-fill {
+  height: 100%;
+  background-color: var(--accent);
+}
+
+.admin-pass-bar-fill.is-danger {
+  background-color: var(--danger);
+}
+
+.admin-pending-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: none;
+}
+
+.admin-pending-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-pending-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-pending-row:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- 13. Slide-over Student Detail Drawer ---------- */
+.admin-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 290;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background-color: var(--overlay);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.admin-drawer-panel {
+  position: relative;
+  z-index: 1;
+  width: min(580px, 100vw);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface);
+  border-left: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(100%);
+  transition: transform 240ms var(--ease-out);
+}
+
+.admin-drawer-overlay.is-open .admin-drawer-backdrop {
+  opacity: 1;
+}
+
+.admin-drawer-overlay.is-open .admin-drawer-panel {
+  transform: translateX(0);
+}
+
+.admin-drawer-overlay.is-closing .admin-drawer-panel {
+  transition-duration: 160ms;
+}
+
+.admin-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 22px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-drawer-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.admin-drawer-avatar {
+  width: 56px;
+  height: 56px;
+}
+
+.admin-drawer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.admin-drawer-title {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.admin-drawer-id {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
+.admin-drawer-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.admin-drawer-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background-color: var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-drawer-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 18px;
+  background-color: var(--surface-2);
+}
+
+.admin-drawer-stats dt {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.admin-drawer-stats dd {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.admin-drawer-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 14px 20px 0;
+}
+
+.admin-drawer-tabs .segmented-tab-btn {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+}
+
+.admin-drawer-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 16px 22px 28px;
+}
+
+.admin-drawer-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.admin-drawer-map-wrap {
+  margin-top: 0;
+}
+
+.admin-drawer-unit-map {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
+.admin-drawer-unit-map .unit-map-cell {
+  display: grid;
+  place-items: center;
+}
+
+.admin-drawer-table-wrap {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+.admin-drawer-units-table {
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.admin-drawer-units-table th,
+.admin-drawer-units-table td {
+  padding: 10px 12px;
+}
+
+.admin-drawer-units-table tr.is-highlighted td {
+  background-color: var(--accent-tint);
+}
+
+.admin-unit-reset-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+
+.admin-unit-reset-btn:hover:not(:disabled) {
+  border-color: var(--danger-line);
+  color: var(--danger);
+  background-color: var(--danger-tint);
+}
+
+.admin-drawer-logs {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-drawer-log-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin-drawer-log-item:last-child {
+  border-bottom: 0;
+}
+
+.admin-drawer-log-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.admin-drawer-log-meta {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ---------- 14. Manage Account & Danger Zone ---------- */
+.admin-manage-section {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background-color: var(--surface-2);
+}
+
+.admin-manage-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.admin-manage-title.is-danger {
+  color: var(--danger);
+}
+
+.admin-joined-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-joined-field .admin-plain-input {
+  flex: 1 1 auto;
+}
+
+.admin-danger-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border-color: var(--danger-line);
+  background-color: var(--surface);
+}
+
+.admin-danger-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-danger-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.admin-danger-row > div {
+  flex: 1 1 240px;
+}
+
+.admin-danger-row strong {
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+/* ---------- 15. Account & Confirm Modals ---------- */
+#admin-account-modal.modal-overlay,
+#admin-confirm-modal.modal-overlay {
+  z-index: 360;
+}
+
+.admin-account-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 18px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background-color: var(--surface-2);
+}
+
+.admin-account-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-account-summary strong {
+  font-size: 0.9375rem;
+  color: var(--text-primary);
+}
+
+.admin-confirm-input-wrap {
+  margin-top: 16px;
+}
+
+/* ---------- 16. Flat Skeleton Placeholders ---------- */
+.admin-skeleton-bar {
+  display: inline-block;
+  width: 100%;
+  height: 14px;
+  border-radius: var(--radius-xs);
+  background-color: var(--surface-3);
+}
+
+.admin-skeleton-bar.is-short {
+  width: 45%;
+}
+
+.admin-skeleton-bar.is-tall {
+  height: 24px;
+}
+
+/* ---------- 17. Pointer-gated Hover Motion ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .admin-matrix-cell-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    border-color: var(--accent);
+  }
+
+  .admin-chart-bar:hover {
+    opacity: 0.84;
+  }
+}
+
+/* ---------- 18. Responsive Breakpoints ---------- */
+@media (max-width: 1120px) {
+  .admin-overview-grid,
+  .admin-units-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .admin-container {
+    padding-bottom: 104px;
+  }
+
+  .admin-kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-page-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .admin-toolbar {
+    padding: 14px 16px;
+  }
+
+  .admin-toolbar-right {
+    width: 100%;
+  }
+
+  .admin-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-filter-row {
+    padding: 10px 16px;
+  }
+
+  .admin-filter-row .filter-pills-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .admin-filter-row .filter-pill-btn {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* ยุบตารางรายชื่อและตาราง Log เป็นการ์ด 2 บรรทัดบนมือถือแบบไม่ล้นขอบขวา */
+  .admin-roster-table,
+  .admin-roster-table tbody,
+  .admin-logs-table,
+  .admin-logs-table tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .admin-roster-table thead,
+  .admin-logs-table thead {
+    display: none;
+  }
+
+  .admin-roster-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 12px;
+    align-items: center;
+    width: 100%;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-roster-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .admin-roster-table td:nth-child(1) { grid-column: 1 / 2; grid-row: 1; }
+  .admin-roster-table td:nth-child(6) { grid-column: 2 / 3; grid-row: 1; justify-self: end; }
+  .admin-roster-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .admin-roster-table td:nth-child(3) { grid-column: 1 / 2; grid-row: 3; text-align: left; }
+  .admin-roster-table td:nth-child(4),
+  .admin-roster-table td:nth-child(5) { display: none; }
+  .admin-roster-table td:nth-child(7) { grid-column: 2 / 3; grid-row: 3; justify-self: end; }
+  .admin-roster-table td.table-empty { grid-column: 1 / -1; }
+
+  .admin-roster-table .admin-progress-cell {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .admin-logs-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+    width: 100%;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .admin-logs-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    font-size: 0.875rem;
+  }
+
+  .admin-logs-table td:nth-child(1) { grid-column: 1 / 2; grid-row: 1; font-size: 0.75rem; color: var(--text-muted); }
+  .admin-logs-table td:nth-child(7) { grid-column: 2 / 3; grid-row: 1; justify-self: end; }
+  .admin-logs-table td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; font-weight: 600; }
+  .admin-logs-table td:nth-child(3) { grid-column: 1 / 2; grid-row: 3; color: var(--text-muted); font-size: 0.8125rem; }
+  .admin-logs-table td:nth-child(4) { grid-column: 2 / 3; grid-row: 3; justify-self: end; font-size: 0.8125rem; }
+  .admin-logs-table td:nth-child(5),
+  .admin-logs-table td:nth-child(6) { display: none; }
+  .admin-logs-table td.table-empty { grid-column: 1 / -1; }
+
+  .admin-chart-host {
+    min-height: 210px;
+  }
+
+  .admin-drawer-header,
+  .admin-drawer-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .admin-drawer-tabs {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+
+  .admin-drawer-unit-map {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .admin-account-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 19. Reduced Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .admin-drawer-panel,
+  .admin-drawer-backdrop,
+  .admin-matrix-cell-btn,
+  .admin-chart-tooltip {
+    transition: opacity 150ms ease;
+    transform: none !important;
+  }
+}
+
+[data-motion="reduced"] .admin-drawer-panel,
+[data-motion="reduced"] .admin-drawer-backdrop,
+[data-motion="reduced"] .admin-matrix-cell-btn,
+[data-motion="reduced"] .admin-chart-tooltip {
+  transition: opacity 150ms ease;
+  transform: none !important;
+}

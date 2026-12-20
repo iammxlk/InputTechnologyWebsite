@@ -86,9 +86,20 @@
     } catch (e) {}
   }
 
+  function syncAdminReturnPill() {
+    const btn = document.getElementById("navbar-admin-return-btn");
+    if (!btn) return;
+    let hasAdminToken = false;
+    try {
+      hasAdminToken = Boolean(sessionStorage.getItem("cdti_21901_admin_token_v1"));
+    } catch (e) {}
+    btn.classList.toggle("hidden", !hasAdminToken);
+  }
+
   function enforceRouteGuard() {
     const authScreen = document.getElementById("auth-screen");
     const appShell = document.getElementById("app-shell");
+    syncAdminReturnPill();
 
     if (!currentUser) {
       if (authScreen) authScreen.classList.remove("hidden");
@@ -316,6 +327,35 @@
         } else if (submitBtn) {
           submitBtn.disabled = true;
           submitBtn.textContent = "กำลังตรวจสอบข้อมูล...";
+        }
+
+        // หากกรอกชื่อผู้ใช้ที่ไม่ใช่ตัวเลขล้วน (เช่น admin) ให้ตรวจสอบสิทธิ์ผู้ดูแลระบบและพาไปหน้า Admin ทันที
+        if (!/^\d+$/.test(studentId) && typeof window.BackendAPI.adminLogin === "function") {
+          const adminRes = await window.BackendAPI.adminLogin({
+            username: studentId,
+            password: password
+          });
+          if (adminRes && adminRes.ok && adminRes.admin_token) {
+            try {
+              sessionStorage.setItem("cdti_21901_admin_token_v1", adminRes.admin_token);
+            } catch (err) {}
+            window.SoundEngine?.playSuccess();
+            window.AppUtils.showToast("เข้าสู่ระบบผู้ดูแลระบบสำเร็จ กำลังเปิดหน้า Admin...", "success");
+            window.location.href = "admin.html";
+            return;
+          }
+          if (adminRes && adminRes.backend_outdated) {
+            setFormAlert(
+              "login-alert",
+              "Google Apps Script ยังเป็นเวอร์ชันเดิม กรุณาบันทึกและ Deploy เวอร์ชันใหม่ของ backend/Code.gs ก่อนเข้าสู่ระบบ admin"
+            );
+            return;
+          }
+          setFormAlert(
+            "login-alert",
+            (adminRes && adminRes.error) || "ชื่อผู้ใช้หรือรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง"
+          );
+          return;
         }
 
         const res = await window.BackendAPI.login({

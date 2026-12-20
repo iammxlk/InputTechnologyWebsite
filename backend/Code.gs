@@ -31,6 +31,15 @@ const CONFIG = {
   TOTAL_UNITS: 16,
   QUIZ_PASS_SCORE: 8,
 
+  // บัญชีผู้ดูแลระบบเริ่มต้น (บันทึกเป็น SHA-256 + Salt ลง ScriptProperties อัตโนมัติในครั้งแรก)
+  // ผู้สอนสามารถเปลี่ยนรหัสผ่านได้ทันทีจากหน้า Admin Web UI หรือเรียก setupAdminAccount()
+  DEFAULT_ADMIN_USERNAME: "admin",
+  DEFAULT_ADMIN_PASSWORD: "admin",
+  DEFAULT_ADMIN_DISPLAY_NAME: "ครูผู้สอน (ผู้ดูแลระบบ)",
+  ADMIN_TOKEN_TTL_SEC: 8 * 60 * 60, // 8 ชั่วโมง
+  ADMIN_MAX_LOGIN_ATTEMPTS: 5,
+  ADMIN_LOCKOUT_SEC: 600, // ล็อกชั่วคราว 10 นาทีเมื่อใส่ผิดเกินกำหนด
+
   SHEETS: {
     USERS: "Users",
     UNIT_PROGRESS: "Unit_Progress",
@@ -86,7 +95,12 @@ function doPost(e) {
       "save_step_progress",
       "submit_unit_quiz",
       "submit_minigame",
-      "claim_certificate"
+      "claim_certificate",
+      "admin_change_password",
+      "admin_reset_password",
+      "admin_update_student",
+      "admin_reset_student_progress",
+      "admin_delete_student"
     ];
 
     if (writeActions.indexOf(action) !== -1) {
@@ -126,6 +140,36 @@ function doPost(e) {
       case "get_leaderboard":
         result = handleGetLeaderboard_(payload);
         break;
+      case "admin_login":
+        result = handleAdminLogin_(payload);
+        break;
+      case "admin_verify_session":
+        result = handleAdminVerifySession_(payload);
+        break;
+      case "admin_change_password":
+        result = handleAdminChangePassword_(payload);
+        break;
+      case "admin_get_overview":
+        result = handleAdminGetOverview_(payload);
+        break;
+      case "admin_get_student_logs":
+        result = handleAdminGetStudentLogs_(payload);
+        break;
+      case "admin_reset_password":
+        result = handleAdminResetPassword_(payload);
+        break;
+      case "admin_update_student":
+        result = handleAdminUpdateStudent_(payload);
+        break;
+      case "admin_reset_student_progress":
+        result = handleAdminResetStudentProgress_(payload);
+        break;
+      case "admin_delete_student":
+        result = handleAdminDeleteStudent_(payload);
+        break;
+      case "admin_get_activity_logs":
+        result = handleAdminGetActivityLogs_(payload);
+        break;
       default:
         result = { ok: false, error: "ไม่พบ Action ที่ระบุ: " + action };
     }
@@ -160,7 +204,8 @@ function jsonResponse_(obj) {
 function setupDatabase() {
   ensureAllSheetsInitialized_();
   getOrCreateAvatarFolder_();
-  return "สร้างฐานข้อมูลทั้ง 4 แท็บและโฟลเดอร์ Google Drive สำเร็จเรียบร้อย";
+  ensureAdminAccountInitialized_();
+  return "สร้างฐานข้อมูลทั้ง 4 แท็บ โฟลเดอร์ Google Drive และบัญชีผู้ดูแลระบบสำเร็จเรียบร้อย";
 }
 
 function getSpreadsheet_() {
@@ -868,6 +913,8 @@ function recalculateUserSummary_(ss, studentId) {
   row[12] = certUnlocked;
   if (certUnlocked && !row[13]) {
     row[13] = nowIso;
+  } else if (!certUnlocked) {
+    row[13] = "";
   }
   row[15] = nowIso;
 
@@ -1063,4 +1110,731 @@ function appendActivityLog_(ss, studentId, actionType, targetId, score, timeSec,
     Number(timeSec || 0),
     Boolean(isPassed)
   ]);
+}
+
+/* ============================================================================
+   8. ADMIN CONSOLE AUTHENTICATION, ANALYTICS & STUDENT MANAGEMENT
+   ============================================================================ */
+
+/**
+ * ตั้งค่าหรือรีเซ็ตบัญชีผู้ดูแลระบบใน ScriptProperties โดยตรงจาก Apps Script Editor
+ * หากไม่ส่งอาร์กิวเมนต์ จะใช้ค่าเริ่มต้น (User: admin / Pass: admin)
+ */
+function setupAdminAccount(username, plainPassword, displayName) {
+  const props = PropertiesService.getScriptProperties();
+  const user = String(username || CONFIG.DEFAULT_ADMIN_USERNAME).trim();
+  const pass = String(plainPassword != null && plainPassword !== "" ? plainPassword : CONFIG.DEFAULT_ADMIN_PASSWORD);
+  const name = String(displayName || CONFIG.DEFAULT_ADMIN_DISPLAY_NAME).trim();
+
+  if (!user || user.length < 3) {
+    throw new Error("ชื่อผู้ใช้แอดมินต้องมีอย่างน้อย 3 ตัวอักษร");
+  }
+  if (!pass || pass.length < 4) {
+    throw new Error("รหัสผ่านแอดมินต้องมีอย่างน้อย 4 ตัวอักษร");
+  }
+
+  const salt = generateSalt_();
+  const passHash = hashPassword_(pass, salt);
+  const existingSecret = props.getProperty("ADMIN_TOKEN_SECRET");
+  const tokenSecret = existingSecret || (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  const isDefault = user.toLowerCase() === CONFIG.DEFAULT_ADMIN_USERNAME && pass === CONFIG.DEFAULT_ADMIN_PASSWORD;
+
+  props.setProperties({
+    ADMIN_USERNAME: user,
+    ADMIN_PASSWORD_HASH: passHash,
+    ADMIN_PASSWORD_SALT: salt,
+    ADMIN_DISPLAY_NAME: name,
+    ADMIN_TOKEN_SECRET: tokenSecret,
+    ADMIN_USING_DEFAULT_PASSWORD: isDefault ? "true" : "false"
+  });
+
+  return "ตั้งค่าบัญชีผู้ดูแลระบบ (" + user + ") เรียบร้อยแล้ว";
+}
+
+function ensureAdminAccountInitialized_() {
+  const props = PropertiesService.getScriptProperties();
+  const username = props.getProperty("ADMIN_USERNAME");
+  const hash = props.getProperty("ADMIN_PASSWORD_HASH");
+  const salt = props.getProperty("ADMIN_PASSWORD_SALT");
+  const secret = props.getProperty("ADMIN_TOKEN_SECRET");
+
+  if (!username || !hash || !salt || !secret) {
+    setupAdminAccount(
+      CONFIG.DEFAULT_ADMIN_USERNAME,
+      CONFIG.DEFAULT_ADMIN_PASSWORD,
+      CONFIG.DEFAULT_ADMIN_DISPLAY_NAME
+    );
+  }
+  return PropertiesService.getScriptProperties();
+}
+
+function base64UrlEncodeBytes_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/g, "");
+}
+
+function base64UrlEncodeString_(text) {
+  return Utilities.base64EncodeWebSafe(text, Utilities.Charset.UTF_8).replace(/=+$/g, "");
+}
+
+function base64UrlDecodeString_(b64url) {
+  const bytes = Utilities.base64DecodeWebSafe(String(b64url || ""));
+  return Utilities.newBlob(bytes).getDataAsString("UTF-8");
+}
+
+function constantTimeEqual_(a, b) {
+  const sa = String(a || "");
+  const sb = String(b || "");
+  if (sa.length !== sb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sa.length; i++) {
+    diff |= sa.charCodeAt(i) ^ sb.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function signAdminToken_(username, displayName, secret) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const expSec = nowSec + Number(CONFIG.ADMIN_TOKEN_TTL_SEC || 28800);
+  const payloadObj = {
+    sub: String(username),
+    name: String(displayName || CONFIG.DEFAULT_ADMIN_DISPLAY_NAME),
+    role: "admin",
+    iat: nowSec,
+    exp: expSec
+  };
+  const encodedPayload = base64UrlEncodeString_(JSON.stringify(payloadObj));
+  const sigBytes = Utilities.computeHmacSha256Signature(
+    encodedPayload,
+    String(secret),
+    Utilities.Charset.UTF_8
+  );
+  const encodedSig = base64UrlEncodeBytes_(sigBytes);
+
+  return {
+    token: encodedPayload + "." + encodedSig,
+    expiresAt: new Date(expSec * 1000).toISOString()
+  };
+}
+
+function verifyAdminToken_(token) {
+  const props = ensureAdminAccountInitialized_();
+  const raw = String(token || "").trim();
+  if (!raw || raw.indexOf(".") === -1) {
+    return { ok: false, unauthorized: true, error: "กรุณาเข้าสู่ระบบผู้ดูแลระบบก่อนใช้งาน" };
+  }
+
+  const parts = raw.split(".");
+  if (parts.length !== 2) {
+    return { ok: false, unauthorized: true, error: "รูปแบบโทเคนผู้ดูแลระบบไม่ถูกต้อง" };
+  }
+
+  const secret = props.getProperty("ADMIN_TOKEN_SECRET") || "";
+  const expectedBytes = Utilities.computeHmacSha256Signature(
+    parts[0],
+    secret,
+    Utilities.Charset.UTF_8
+  );
+  const expectedSig = base64UrlEncodeBytes_(expectedBytes);
+  if (!constantTimeEqual_(parts[1], expectedSig)) {
+    return { ok: false, unauthorized: true, error: "เซสชันผู้ดูแลระบบไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่" };
+  }
+
+  try {
+    const payload = JSON.parse(base64UrlDecodeString_(parts[0]));
+    const nowSec = Math.floor(Date.now() / 1000);
+    const activeAdmin = String(props.getProperty("ADMIN_USERNAME") || "").trim().toLowerCase();
+
+    if (!payload || payload.role !== "admin") {
+      return { ok: false, unauthorized: true, error: "ไม่มีสิทธิ์ผู้ดูแลระบบ" };
+    }
+    if (String(payload.sub || "").trim().toLowerCase() !== activeAdmin) {
+      return { ok: false, unauthorized: true, error: "บัญชีผู้ดูแลระบบถูกเปลี่ยนแปลง กรุณาเข้าสู่ระบบใหม่" };
+    }
+    if (!payload.exp || nowSec >= Number(payload.exp)) {
+      return { ok: false, unauthorized: true, error: "เซสชันผู้ดูแลระบบหมดอายุแล้ว กรุณาเข้าสู่ระบบใหม่" };
+    }
+    return {
+      ok: true,
+      admin: {
+        username: String(payload.sub),
+        display_name: String(props.getProperty("ADMIN_DISPLAY_NAME") || payload.name || CONFIG.DEFAULT_ADMIN_DISPLAY_NAME),
+        using_default_password: props.getProperty("ADMIN_USING_DEFAULT_PASSWORD") === "true"
+      },
+      expires_at: new Date(Number(payload.exp) * 1000).toISOString()
+    };
+  } catch (err) {
+    return { ok: false, unauthorized: true, error: "ไม่สามารถตรวจสอบเซสชันผู้ดูแลระบบได้" };
+  }
+}
+
+function handleAdminLogin_(payload) {
+  const props = ensureAdminAccountInitialized_();
+  const cache = CacheService.getScriptCache();
+  const rateKey = "admin_login_fail_count";
+  const failCount = Number(cache.get(rateKey) || 0);
+
+  if (failCount >= Number(CONFIG.ADMIN_MAX_LOGIN_ATTEMPTS || 5)) {
+    return {
+      ok: false,
+      error: "กรอกรหัสผ่านผู้ดูแลระบบผิดเกินกำหนด กรุณารอสักครู่ (ประมาณ 10 นาที) แล้วลองใหม่"
+    };
+  }
+
+  const username = String(payload.username || "").trim();
+  const password = String(payload.password || "");
+  if (!username || !password) {
+    return { ok: false, error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่านผู้ดูแลระบบ" };
+  }
+
+  const storedUser = String(props.getProperty("ADMIN_USERNAME") || "").trim();
+  const storedHash = String(props.getProperty("ADMIN_PASSWORD_HASH") || "");
+  const storedSalt = String(props.getProperty("ADMIN_PASSWORD_SALT") || "");
+  const displayName = String(props.getProperty("ADMIN_DISPLAY_NAME") || CONFIG.DEFAULT_ADMIN_DISPLAY_NAME);
+  const secret = String(props.getProperty("ADMIN_TOKEN_SECRET") || "");
+
+  const userMatches = username.toLowerCase() === storedUser.toLowerCase();
+  const passMatches = constantTimeEqual_(hashPassword_(password, storedSalt), storedHash);
+
+  if (!userMatches || !passMatches) {
+    cache.put(rateKey, String(failCount + 1), Number(CONFIG.ADMIN_LOCKOUT_SEC || 600));
+    return { ok: false, error: "ชื่อผู้ใช้หรือรหัสผ่านผู้ดูแลระบบไม่ถูกต้อง" };
+  }
+
+  cache.remove(rateKey);
+  const signed = signAdminToken_(storedUser, displayName, secret);
+  const ss = getSpreadsheet_();
+  appendActivityLog_(ss, "ADMIN:" + storedUser, "ADMIN_LOGIN", "CONSOLE", 0, 0, true);
+
+  return {
+    ok: true,
+    admin: {
+      username: storedUser,
+      display_name: displayName,
+      using_default_password: props.getProperty("ADMIN_USING_DEFAULT_PASSWORD") === "true"
+    },
+    admin_token: signed.token,
+    expires_at: signed.expiresAt
+  };
+}
+
+function handleAdminVerifySession_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+  return {
+    ok: true,
+    admin: auth.admin,
+    expires_at: auth.expires_at
+  };
+}
+
+function handleAdminChangePassword_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const props = ensureAdminAccountInitialized_();
+  const currentPassword = String(payload.current_password || "");
+  const newPassword = String(payload.new_password || "");
+
+  if (!currentPassword || !newPassword) {
+    return { ok: false, error: "กรุณากรอกรหัสผ่านปัจจุบันและรหัสผ่านใหม่ให้ครบถ้วน" };
+  }
+  if (newPassword.length < 4) {
+    return { ok: false, error: "รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 4 ตัวอักษร" };
+  }
+
+  const storedHash = String(props.getProperty("ADMIN_PASSWORD_HASH") || "");
+  const storedSalt = String(props.getProperty("ADMIN_PASSWORD_SALT") || "");
+  if (!constantTimeEqual_(hashPassword_(currentPassword, storedSalt), storedHash)) {
+    return { ok: false, error: "รหัสผ่านผู้ดูแลระบบปัจจุบันไม่ถูกต้อง" };
+  }
+
+  const newSalt = generateSalt_();
+  const newHash = hashPassword_(newPassword, newSalt);
+  const newSecret = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  const storedUser = String(props.getProperty("ADMIN_USERNAME") || CONFIG.DEFAULT_ADMIN_USERNAME);
+  const displayName = String(props.getProperty("ADMIN_DISPLAY_NAME") || CONFIG.DEFAULT_ADMIN_DISPLAY_NAME);
+  const isDefault = storedUser.toLowerCase() === CONFIG.DEFAULT_ADMIN_USERNAME && newPassword === CONFIG.DEFAULT_ADMIN_PASSWORD;
+
+  props.setProperties({
+    ADMIN_PASSWORD_HASH: newHash,
+    ADMIN_PASSWORD_SALT: newSalt,
+    ADMIN_TOKEN_SECRET: newSecret,
+    ADMIN_USING_DEFAULT_PASSWORD: isDefault ? "true" : "false"
+  });
+
+  const signed = signAdminToken_(storedUser, displayName, newSecret);
+  const ss = getSpreadsheet_();
+  appendActivityLog_(ss, "ADMIN:" + storedUser, "ADMIN_PASS_CHANGE", "SECURITY", 0, 0, true);
+
+  return {
+    ok: true,
+    message: "เปลี่ยนรหัสผ่านผู้ดูแลระบบเรียบร้อยแล้ว",
+    admin: {
+      username: storedUser,
+      display_name: displayName,
+      using_default_password: isDefault
+    },
+    admin_token: signed.token,
+    expires_at: signed.expiresAt
+  };
+}
+
+function handleAdminGetOverview_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const progressSheet = ss.getSheetByName(CONFIG.SHEETS.UNIT_PROGRESS);
+  const logsSheet = ss.getSheetByName(CONFIG.SHEETS.ACTIVITY_LOGS);
+
+  // 1. Bulk read Users
+  const studentsList = [];
+  const nameByStudent = {};
+  const userLastRow = usersSheet ? usersSheet.getLastRow() : 0;
+  if (userLastRow >= 2) {
+    const userRows = usersSheet.getRange(2, 1, userLastRow - 1, 16).getValues();
+    for (let i = 0; i < userRows.length; i++) {
+      const r = userRows[i];
+      const sid = String(r[0] || "").trim();
+      if (!sid) continue;
+      const profile = mapUserRowToPublicProfile_(r);
+      nameByStudent[sid.toLowerCase()] = profile.full_name;
+      studentsList.push(profile);
+    }
+  }
+
+  // 2. Bulk read Unit_Progress & group in memory
+  const progressByStudent = {};
+  const unitStatsMap = {};
+  for (let u = 1; u <= CONFIG.TOTAL_UNITS; u++) {
+    unitStatsMap[u] = {
+      unit_no: u,
+      read_count: 0,
+      attempted_count: 0,
+      passed_count: 0,
+      score_sum: 0,
+      attempts_sum: 0,
+      time_sum: 0,
+      time_count: 0
+    };
+  }
+
+  const progLastRow = progressSheet ? progressSheet.getLastRow() : 0;
+  if (progLastRow >= 2) {
+    const progRows = progressSheet.getRange(2, 1, progLastRow - 1, 10).getValues();
+    for (let i = 0; i < progRows.length; i++) {
+      const r = progRows[i];
+      const sid = String(r[1] || "").trim().toLowerCase();
+      const unitNo = Number(r[2] || 0);
+      if (!sid || unitNo < 1 || unitNo > CONFIG.TOTAL_UNITS) continue;
+
+      const rec = {
+        unit_no: unitNo,
+        steps_completed: Number(r[3] || 0),
+        is_content_read: r[4] === true || String(r[4]).toUpperCase() === "TRUE",
+        best_quiz_score: Number(r[5] || 0),
+        best_quiz_time_sec: Number(r[6] || 0),
+        is_passed: r[7] === true || String(r[7]).toUpperCase() === "TRUE",
+        attempts_count: Number(r[8] || 0),
+        updated_at: String(r[9] || "")
+      };
+
+      if (!progressByStudent[sid]) progressByStudent[sid] = {};
+      progressByStudent[sid][unitNo] = rec;
+
+      // สะสมสถิติรายหน่วยเฉพาะผู้เรียนที่ยังมีบัญชีอยู่ในชีท Users
+      if (nameByStudent[sid] !== undefined) {
+        const st = unitStatsMap[unitNo];
+        if (rec.is_content_read || rec.is_passed) st.read_count += 1;
+        if (rec.attempts_count > 0) {
+          st.attempted_count += 1;
+          st.score_sum += rec.best_quiz_score;
+          st.attempts_sum += rec.attempts_count;
+          if (rec.best_quiz_time_sec > 0) {
+            st.time_sum += rec.best_quiz_time_sec;
+            st.time_count += 1;
+          }
+        }
+        if (rec.is_passed) st.passed_count += 1;
+      }
+    }
+  }
+
+  // 3. Bulk read latest 400 rows of Activity_Logs
+  const lastActiveByStudent = {};
+  const recentLogs = [];
+  const logLastRow = logsSheet ? logsSheet.getLastRow() : 0;
+  if (logLastRow >= 2) {
+    const maxRead = 400;
+    const startRow = Math.max(2, logLastRow - maxRead + 1);
+    const numRows = logLastRow - startRow + 1;
+    const logRows = logsSheet.getRange(startRow, 1, numRows, 8).getValues();
+    for (let i = logRows.length - 1; i >= 0; i--) {
+      const r = logRows[i];
+      const ts = String(r[1] || "");
+      const sid = String(r[2] || "").trim();
+      const sidLower = sid.toLowerCase();
+      if (sid && !lastActiveByStudent[sidLower] && ts) {
+        lastActiveByStudent[sidLower] = ts;
+      }
+      if (recentLogs.length < 100) {
+        recentLogs.push({
+          log_id: String(r[0] || ""),
+          timestamp: ts,
+          student_id: sid,
+          full_name: nameByStudent[sidLower] || (sid.indexOf("ADMIN:") === 0 ? auth.admin.display_name : ""),
+          action_type: String(r[3] || ""),
+          target_id: String(r[4] || ""),
+          score: Number(r[5] || 0),
+          time_sec: Number(r[6] || 0),
+          is_passed: r[7] === true || String(r[7]).toUpperCase() === "TRUE"
+        });
+      }
+    }
+  }
+
+  // 4. Assemble enriched student rows & summary aggregates
+  const nowMs = Date.now();
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+  let active7dCount = 0;
+  let certUnlockedCount = 0;
+  let sumProgress = 0;
+  let sumQuizScore = 0;
+
+  const students = studentsList.map(function (st) {
+    const key = st.student_id.toLowerCase();
+    const units = progressByStudent[key] || {};
+    const lastActive = lastActiveByStudent[key] || st.updated_at || st.created_at || "";
+
+    let maxAttemptsUnit = 0;
+    let maxAttemptsCount = 0;
+    let failedAttemptsUnits = 0;
+    Object.keys(units).forEach(function (uNo) {
+      const u = units[uNo];
+      if (!u.is_passed && u.attempts_count > 0) {
+        failedAttemptsUnits += 1;
+        if (u.attempts_count > maxAttemptsCount) {
+          maxAttemptsCount = u.attempts_count;
+          maxAttemptsUnit = Number(uNo);
+        }
+      }
+    });
+
+    const lastMs = lastActive ? Date.parse(lastActive) : NaN;
+    if (!isNaN(lastMs) && nowMs - lastMs <= sevenDaysMs) {
+      active7dCount += 1;
+    }
+    if (st.cert_unlocked) certUnlockedCount += 1;
+    sumProgress += Number(st.progress_percent || 0);
+    sumQuizScore += Number(st.total_quiz_score || 0);
+
+    return Object.assign({}, st, {
+      units: units,
+      last_active_at: lastActive,
+      failed_units_count: failedAttemptsUnits,
+      stuck_unit_no: maxAttemptsUnit,
+      stuck_attempts_count: maxAttemptsCount
+    });
+  });
+
+  const totalStudents = students.length;
+  const unitAnalytics = [];
+  for (let u = 1; u <= CONFIG.TOTAL_UNITS; u++) {
+    const s = unitStatsMap[u];
+    unitAnalytics.push({
+      unit_no: u,
+      read_count: s.read_count,
+      attempted_count: s.attempted_count,
+      passed_count: s.passed_count,
+      pass_rate: totalStudents > 0 ? Math.round((s.passed_count / totalStudents) * 1000) / 10 : 0,
+      avg_score: s.attempted_count > 0 ? Math.round((s.score_sum / s.attempted_count) * 10) / 10 : null,
+      avg_attempts: s.attempted_count > 0 ? Math.round((s.attempts_sum / s.attempted_count) * 10) / 10 : 0,
+      avg_time_sec: s.time_count > 0 ? Math.round(s.time_sum / s.time_count) : 0
+    });
+  }
+
+  return {
+    ok: true,
+    admin: auth.admin,
+    summary: {
+      total_students: totalStudents,
+      active_7d_count: active7dCount,
+      cert_unlocked_count: certUnlockedCount,
+      avg_progress_percent: totalStudents > 0 ? Math.round((sumProgress / totalStudents) * 10) / 10 : 0,
+      avg_quiz_score: totalStudents > 0 ? Math.round((sumQuizScore / totalStudents) * 10) / 10 : 0
+    },
+    unit_analytics: unitAnalytics,
+    students: students,
+    recent_logs: recentLogs,
+    fetched_at: new Date().toISOString()
+  };
+}
+
+function handleAdminGetStudentLogs_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const studentId = String(payload.student_id || "").trim();
+  const limit = Math.max(1, Math.min(200, Number(payload.limit || 50)));
+  if (!studentId) return { ok: false, error: "กรุณาระบุรหัสนักเรียน" };
+
+  const ss = getSpreadsheet_();
+  const logsSheet = ss.getSheetByName(CONFIG.SHEETS.ACTIVITY_LOGS);
+  const lastRow = logsSheet ? logsSheet.getLastRow() : 0;
+  const logs = [];
+  if (lastRow >= 2) {
+    const rows = logsSheet.getRange(2, 1, lastRow - 1, 8).getValues();
+    const target = studentId.toLowerCase();
+    for (let i = rows.length - 1; i >= 0 && logs.length < limit; i--) {
+      if (String(rows[i][2] || "").trim().toLowerCase() === target) {
+        logs.push({
+          log_id: String(rows[i][0] || ""),
+          timestamp: String(rows[i][1] || ""),
+          student_id: String(rows[i][2] || ""),
+          action_type: String(rows[i][3] || ""),
+          target_id: String(rows[i][4] || ""),
+          score: Number(rows[i][5] || 0),
+          time_sec: Number(rows[i][6] || 0),
+          is_passed: rows[i][7] === true || String(rows[i][7]).toUpperCase() === "TRUE"
+        });
+      }
+    }
+  }
+  return { ok: true, logs: logs };
+}
+
+function handleAdminGetActivityLogs_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const actionFilter = String(payload.action_type || "all").trim().toUpperCase();
+  const query = String(payload.query || "").trim().toLowerCase();
+  const limit = Math.max(10, Math.min(300, Number(payload.limit || 150)));
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const logsSheet = ss.getSheetByName(CONFIG.SHEETS.ACTIVITY_LOGS);
+
+  const nameMap = {};
+  const userLastRow = usersSheet ? usersSheet.getLastRow() : 0;
+  if (userLastRow >= 2) {
+    const uRows = usersSheet.getRange(2, 1, userLastRow - 1, 4).getValues();
+    for (let i = 0; i < uRows.length; i++) {
+      const sid = String(uRows[i][0] || "").trim().toLowerCase();
+      if (sid) nameMap[sid] = String(uRows[i][3] || "");
+    }
+  }
+
+  const logs = [];
+  const logLastRow = logsSheet ? logsSheet.getLastRow() : 0;
+  if (logLastRow >= 2) {
+    const maxScan = 1000;
+    const startRow = Math.max(2, logLastRow - maxScan + 1);
+    const rows = logsSheet.getRange(startRow, 1, logLastRow - startRow + 1, 8).getValues();
+    for (let i = rows.length - 1; i >= 0 && logs.length < limit; i--) {
+      const r = rows[i];
+      const sid = String(r[2] || "").trim();
+      const sidLower = sid.toLowerCase();
+      const act = String(r[3] || "").trim().toUpperCase();
+      const fullName = nameMap[sidLower] || (sid.indexOf("ADMIN:") === 0 ? auth.admin.display_name : "");
+
+      if (actionFilter !== "ALL" && act !== actionFilter) continue;
+      if (query && sidLower.indexOf(query) === -1 && fullName.toLowerCase().indexOf(query) === -1) {
+        continue;
+      }
+
+      logs.push({
+        log_id: String(r[0] || ""),
+        timestamp: String(r[1] || ""),
+        student_id: sid,
+        full_name: fullName,
+        action_type: act,
+        target_id: String(r[4] || ""),
+        score: Number(r[5] || 0),
+        time_sec: Number(r[6] || 0),
+        is_passed: r[7] === true || String(r[7]).toUpperCase() === "TRUE"
+      });
+    }
+  }
+
+  return { ok: true, logs: logs, fetched_at: new Date().toISOString() };
+}
+
+function handleAdminResetPassword_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const studentId = String(payload.student_id || "").trim();
+  const newPassword = String(payload.new_password || "");
+  if (!studentId || !newPassword) {
+    return { ok: false, error: "กรุณาระบุรหัสนักเรียนและรหัสผ่านใหม่" };
+  }
+  if (newPassword.length < 8) {
+    return { ok: false, error: "รหัสผ่านใหม่ของนักเรียนต้องมีอย่างน้อย 8 ตัวอักษร" };
+  }
+  if (!/[A-Z]/.test(newPassword)) {
+    return { ok: false, error: "รหัสผ่านใหม่ต้องมีตัวอักษรพิมพ์ใหญ่ (A-Z) อย่างน้อย 1 ตัว" };
+  }
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?`~]/.test(newPassword)) {
+    return { ok: false, error: "รหัสผ่านใหม่ต้องมีอักขระพิเศษอย่างน้อย 1 ตัว" };
+  }
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const found = findUserRowByStudentId_(usersSheet, studentId);
+  if (!found) {
+    return { ok: false, error: "ไม่พบบัญชีนักเรียนรหัส " + studentId };
+  }
+
+  const newSalt = generateSalt_();
+  const newHash = hashPassword_(newPassword, newSalt);
+  const nowIso = new Date().toISOString();
+
+  usersSheet.getRange(found.rowIndex, 2, 1, 2).setValues([[newHash, newSalt]]);
+  usersSheet.getRange(found.rowIndex, 16).setValue(nowIso);
+  appendActivityLog_(ss, String(found.row[0]), "ADMIN_RESET_PASS", "BY_" + auth.admin.username, 0, 0, true);
+
+  return {
+    ok: true,
+    message: "รีเซ็ตรหัสผ่านของนักเรียนรหัส " + found.row[0] + " เรียบร้อยแล้ว",
+    updated_at: nowIso
+  };
+}
+
+function handleAdminUpdateStudent_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const studentId = String(payload.student_id || "").trim();
+  const fullName = String(payload.full_name || "").trim();
+  if (!studentId || !fullName) {
+    return { ok: false, error: "กรุณาระบุรหัสนักเรียนและชื่อ-นามสกุลใหม่" };
+  }
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const found = findUserRowByStudentId_(usersSheet, studentId);
+  if (!found) {
+    return { ok: false, error: "ไม่พบบัญชีนักเรียนรหัส " + studentId };
+  }
+
+  const nowIso = new Date().toISOString();
+  const row = found.row.slice();
+  row[3] = fullName;
+  row[15] = nowIso;
+  usersSheet.getRange(found.rowIndex, 1, 1, 16).setValues([row]);
+  appendActivityLog_(ss, String(found.row[0]), "ADMIN_UPDATE_USER", "BY_" + auth.admin.username, 0, 0, true);
+
+  return {
+    ok: true,
+    user: mapUserRowToPublicProfile_(row),
+    message: "อัปเดตชื่อ-นามสกุลผู้เรียนเรียบร้อยแล้ว"
+  };
+}
+
+function handleAdminResetStudentProgress_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const studentId = String(payload.student_id || "").trim();
+  if (!studentId) return { ok: false, error: "กรุณาระบุรหัสนักเรียน" };
+
+  const resetAll = payload.scope === "all";
+  const targetUnits = Array.isArray(payload.unit_nos)
+    ? payload.unit_nos.map(Number).filter(function (n) { return n >= 1 && n <= CONFIG.TOTAL_UNITS; })
+    : payload.unit_no
+    ? [Number(payload.unit_no)]
+    : [];
+
+  if (!resetAll && !targetUnits.length) {
+    return { ok: false, error: "กรุณาระบุหน่วยการเรียนรู้ที่ต้องการรีเซ็ต" };
+  }
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const found = findUserRowByStudentId_(usersSheet, studentId);
+  if (!found) {
+    return { ok: false, error: "ไม่พบบัญชีนักเรียนรหัส " + studentId };
+  }
+
+  const realId = String(found.row[0]);
+  const targetLower = realId.toLowerCase();
+  const progressSheet = ss.getSheetByName(CONFIG.SHEETS.UNIT_PROGRESS);
+  const lastRow = progressSheet ? progressSheet.getLastRow() : 0;
+
+  if (lastRow >= 2) {
+    const rows = progressSheet.getRange(2, 1, lastRow - 1, 3).getValues();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (String(rows[i][1] || "").trim().toLowerCase() !== targetLower) continue;
+      const uNo = Number(rows[i][2] || 0);
+      if (resetAll || targetUnits.indexOf(uNo) !== -1) {
+        progressSheet.deleteRow(i + 2);
+      }
+    }
+  }
+
+  const updatedUser = recalculateUserSummary_(ss, realId);
+  const unitMap = getUserUnitProgressMap_(ss, realId);
+  const targetLabel = resetAll ? "ALL_UNITS" : "UNITS_" + targetUnits.join("_");
+  appendActivityLog_(ss, realId, "ADMIN_RESET_PROGRESS", targetLabel, 0, 0, true);
+
+  return {
+    ok: true,
+    user: updatedUser,
+    unit_progress: unitMap,
+    message: resetAll ? "รีเซ็ตความคืบหน้าทั้งหมดของนักเรียนเรียบร้อยแล้ว" : "รีเซ็ตคะแนนรายหน่วยเรียบร้อยแล้ว"
+  };
+}
+
+function handleAdminDeleteStudent_(payload) {
+  const auth = verifyAdminToken_(payload.admin_token);
+  if (!auth.ok) return auth;
+
+  const studentId = String(payload.student_id || "").trim();
+  const confirmId = String(payload.confirm_student_id || "").trim();
+  if (!studentId || studentId.toLowerCase() !== confirmId.toLowerCase()) {
+    return { ok: false, error: "รหัสนักเรียนยืนยันไม่ตรงกัน กรุณาระบุให้ถูกต้องก่อนลบ" };
+  }
+
+  const ss = getSpreadsheet_();
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const found = findUserRowByStudentId_(usersSheet, studentId);
+  if (!found) {
+    return { ok: false, error: "ไม่พบบัญชีนักเรียนรหัส " + studentId };
+  }
+
+  const realId = String(found.row[0]);
+  const avatarFileId = String(found.row[5] || "");
+  const targetLower = realId.toLowerCase();
+
+  // ลบแถวใน Users
+  usersSheet.deleteRow(found.rowIndex);
+
+  // ลบความคืบหน้าใน Unit_Progress และ MiniGame_Records
+  [CONFIG.SHEETS.UNIT_PROGRESS, CONFIG.SHEETS.MINIGAME_RECORDS].forEach(function (sheetName) {
+    const sh = ss.getSheetByName(sheetName);
+    const lr = sh ? sh.getLastRow() : 0;
+    if (lr >= 2) {
+      const vals = sh.getRange(2, 1, lr - 1, 2).getValues();
+      for (let i = vals.length - 1; i >= 0; i--) {
+        if (String(vals[i][1] || "").trim().toLowerCase() === targetLower) {
+          sh.deleteRow(i + 2);
+        }
+      }
+    }
+  });
+
+  if (avatarFileId) {
+    try {
+      DriveApp.getFileById(avatarFileId).setTrashed(true);
+    } catch (e) {}
+  }
+
+  appendActivityLog_(ss, realId, "ADMIN_DELETE_USER", "BY_" + auth.admin.username, 0, 0, true);
+  return {
+    ok: true,
+    student_id: realId,
+    message: "ลบบัญชีนักเรียนรหัส " + realId + " ออกจากระบบเรียบร้อยแล้ว"
+  };
 }
