@@ -1,16 +1,16 @@
 {
   "totals": {
-    "units": 14,
-    "steps": 89,
-    "blocks": 594,
-    "questions": 144
+    "units": 13,
+    "steps": 83,
+    "blocks": 592,
+    "questions": 132
   },
   "config": {
     "totalUnits": 16,
     "questionsPerUnit": 10,
     "passScore": 8,
-    "unitsMeta": "42da548cb3fdb858",
-    "modules": "aa213c1b7dc62175",
+    "unitsMeta": "908af59a3fa4cd59",
+    "modules": "b8158c0041d14bb7",
     "course": "231fa6fc82b5e4a7"
   },
   "units": {
@@ -64,19 +64,11 @@
     },
     "9": {
       "steps": 7,
-      "blocks": 23,
-      "questions": 12,
-      "lessonText": "6750d936afc0d173",
-      "quizText": "6b394eaaf83b6191",
-      "answers": "120132030231"
-    },
-    "10": {
-      "steps": 6,
-      "blocks": 19,
+      "blocks": 40,
       "questions": 10,
-      "lessonText": "2c549bc39bb45974",
-      "quizText": "0409b6cfce3cbebe",
-      "answers": "1202013031"
+      "lessonText": "52c2a61bcb8583ed",
+      "quizText": "a60add59cdf5980d",
+      "answers": "3021301203"
     },
     "11": {
       "steps": 7,

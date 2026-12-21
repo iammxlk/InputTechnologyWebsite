@@ -23,8 +23,8 @@ window.APP_CONFIG = {
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxTWYDzJ_lKa2n4RIt9yFDZep4qzXs6WxESuinSPIpylmobNDjwAxO8Zgfo3dUEJWHn/exec",
 
   TOTAL_UNITS: 16,
-  MAX_UNLOCKED_UNIT: 8, // หน่วยหลักที่เปิดต่อเนื่อง (1–8)
-  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8, 11, 12 และ 13 (ล็อก 9, 10, 14–16)
+  MAX_UNLOCKED_UNIT: 13, // หน่วยหลักที่เปิดต่อเนื่อง (1–13)
+  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8, 9&10, 11, 12 และ 13 (ล็อก 14–16)
   QUESTIONS_PER_UNIT: 10,
   PASS_SCORE_PER_UNIT: 8, // เกณฑ์ผ่าน 80% (8 จาก 10 ข้อ)
   PASS_PERCENTAGE: 80,
@@ -57,7 +57,7 @@ window.APP_CONFIG = {
       title: "หมวดที่ 3: ความปลอดภัย การเข้ารหัสข้อมูล RFID และชีวมิติ",
       unitRange: "หน่วยที่ 9 – 12",
       description:
-        "ความเสี่ยงในการนำเข้าข้อมูล Data Validation และ Check Digit การเข้ารหัส SSL/TLS และ SHA-256 Hashing ระบบคลื่นความถี่วิทยุ RFID และระบบชีวมิติ Biometric Input"
+        "ความเสี่ยงในการนำเข้าข้อมูล 4 กลุ่ม แนวทางป้องกัน การเข้ารหัสเบื้องต้นและสมัยใหม่ (Symmetric / Asymmetric) มาตรฐาน SHA-256 Hashing ระบบคลื่นความถี่วิทยุ RFID และระบบชีวมิติ Biometric Input"
     },
     {
       id: 4,
@@ -117,17 +117,12 @@ window.APP_CONFIG = {
     },
     {
       no: 9,
+      mergedNos: [9, 10],
+      displayNo: "9&10",
       moduleId: 3,
-      code: "Unit 9",
-      title: "ความปลอดภัยในการนำเข้าข้อมูล",
-      subtitle: "ความเสี่ยงด้านบุคคล อุปกรณ์ ข้อมูล และความเป็นส่วนตัว การตั้งค่า Data Validation การคำนวณ Check Digit และภัย Quishing"
-    },
-    {
-      no: 10,
-      moduleId: 3,
-      code: "Unit 10",
-      title: "การเข้ารหัสข้อมูล SSL/TLS กับ Hashing",
-      subtitle: "หลักการ Data Encryption โปรโตคอล HTTPS/TLS 6 ขั้นตอน การตรวจใบรับรองเว็บไซต์ และ SHA-256 Hashing"
+      code: "Unit 9&10",
+      title: "ความปลอดภัยในการนำเข้าข้อมูล (ความเสี่ยง การเข้ารหัสเบื้องต้น และ SHA-256)",
+      subtitle: "ความเสี่ยงขาเข้า 4 กลุ่ม (Keylogger/Quishing/Invalid Input/Tampering) แนวทางป้องกัน 2FA การเข้ารหัสเบื้องต้น 4 แบบ (Mapping/Caesar/Leetspeak/Transposition) Symmetric vs Asymmetric และมาตรฐาน SHA-256 + File Checksum"
     },
     {
       no: 11,

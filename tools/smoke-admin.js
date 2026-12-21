@@ -73,7 +73,7 @@ const IN_PAGE_FLOW = String.raw`
   check("chart: avg_score threshold label shown", $("#admin-unit-chart-host").textContent.includes("8/10"));
   $("#admin-chart-hide-locked").click();
   await sleep(60);
-  check("chart: shows all 14 syllabus bars when unchecked", $$("#admin-unit-chart-host .admin-chart-col").length === 14);
+  check("chart: shows all 13 syllabus bars when unchecked", $$("#admin-unit-chart-host .admin-chart-col").length === 13);
   $("#admin-chart-hide-locked").click();
   $('[data-chart-metric="pass_rate"]').click();
 
@@ -144,7 +144,7 @@ const IN_PAGE_FLOW = String.raw`
   /* 8. Unit analytics view */
   $('[data-admin-view="units"]').click();
   await waitFor(() => shown($("#admin-view-units")));
-  check("units: 14 syllabus rows rendered", $$("#admin-units-tbody tr").length === 14);
+  check("units: 13 syllabus rows rendered", $$("#admin-units-tbody tr").length === 13);
   $('[data-select-unit="7"]').click();
   await sleep(40);
   check("units: pending list updated for Unit 7&8", $("#admin-unit-pending-title").textContent.includes("7&8"));
