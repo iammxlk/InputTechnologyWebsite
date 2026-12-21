@@ -2,7 +2,7 @@
   "totals": {
     "units": 13,
     "steps": 83,
-    "blocks": 582,
+    "blocks": 560,
     "questions": 132
   },
   "config": {
@@ -80,11 +80,11 @@
     },
     "12": {
       "steps": 7,
-      "blocks": 58,
+      "blocks": 36,
       "questions": 10,
-      "lessonText": "34189b15776350b9",
-      "quizText": "bca64e2a80628812",
-      "answers": "1302103201"
+      "lessonText": "3a0cb95cf991aef3",
+      "quizText": "c0764cfb42f93543",
+      "answers": "2031302130"
     },
     "13": {
       "steps": 6,
