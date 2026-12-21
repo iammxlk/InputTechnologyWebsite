@@ -129,7 +129,7 @@ window.APP_CONFIG = {
       moduleId: 3,
       code: "Unit 11",
       title: "เทคโนโลยี RFID (Radio Frequency Identification)",
-      subtitle: "ความหมายและพัฒนาการ RFID โครงสร้างภายในแท็ก (IC/Antenna) เส้นทางข้อมูล 4 องค์ประกอบ Passive/Active/BAP ย่านความถี่ LF/HF/UHF การแก้ปัญหาอ่านขาด-อ่านเกิน-อ่านซ้ำ และความปลอดภัย"
+      subtitle: "ความหมายและพัฒนาการ RFID โครงสร้างแท็ก (IC/Antenna) เส้นทางข้อมูล 4 องค์ประกอบ Inductive/Backscatter และ Anti-collision แท็ก Passive/Active/BAP ย่าน LF/HF/NFC/UHF ปัญหาอ่านขาด-อ่านเกิน-อ่านซ้ำ และความปลอดภัย"
     },
     {
       no: 12,

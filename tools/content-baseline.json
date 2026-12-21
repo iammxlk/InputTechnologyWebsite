@@ -2,14 +2,14 @@
   "totals": {
     "units": 13,
     "steps": 83,
-    "blocks": 592,
+    "blocks": 582,
     "questions": 132
   },
   "config": {
     "totalUnits": 16,
     "questionsPerUnit": 10,
     "passScore": 8,
-    "unitsMeta": "908af59a3fa4cd59",
+    "unitsMeta": "9f2b4a181e3b2a74",
     "modules": "b8158c0041d14bb7",
     "course": "231fa6fc82b5e4a7"
   },
@@ -72,11 +72,11 @@
     },
     "11": {
       "steps": 7,
-      "blocks": 58,
+      "blocks": 48,
       "questions": 10,
-      "lessonText": "0e829ed4fdffa38c",
-      "quizText": "d0827e0761df9be1",
-      "answers": "2031021302"
+      "lessonText": "807aedcc174cec2d",
+      "quizText": "5a8838efd8a67466",
+      "answers": "1302013201"
     },
     "12": {
       "steps": 7,
