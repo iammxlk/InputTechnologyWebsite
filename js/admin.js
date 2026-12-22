@@ -770,7 +770,10 @@
             if (locked && !rec) {
               cls += " is-locked";
               text = "-";
-              title = `หน่วยที่ ${Utils.getUnitDisplayNo(m)}: ยังล็อกอยู่`;
+              const unlockLabel = Utils.getUnitUnlockLabel ? Utils.getUnitUnlockLabel(m) : "";
+              title = unlockLabel
+                ? `หน่วยที่ ${Utils.getUnitDisplayNo(m)}: ล็อกอยู่ (${unlockLabel})`
+                : `หน่วยที่ ${Utils.getUnitDisplayNo(m)}: ยังล็อกอยู่`;
             } else if (rec && rec.is_passed) {
               cls += " is-pass";
               text = String(rec.best_quiz_score);
@@ -847,7 +850,14 @@
                 </button>
               </td>
               <td>
-                <span class="status-pill ${r.locked ? "is-neutral" : "is-info"}">${r.locked ? "ล็อกอยู่" : "เปิดสอน"}</span>
+                ${(() => {
+                  if (!r.locked) {
+                    return `<span class="status-pill is-info">เปิดสอน</span>`;
+                  }
+                  const fullSched = Utils.getUnitUnlockLabel ? Utils.getUnitUnlockLabel(r.meta) : "";
+                  const compactSched = Utils.getUnitUnlockLabel ? Utils.getUnitUnlockLabel(r.meta, { compact: true }) : "";
+                  return `<span class="status-pill is-neutral"${fullSched ? ` title="${esc(fullSched)}"` : ""}>${esc(compactSched || "ล็อกอยู่")}</span>`;
+                })()}
               </td>
               <td class="num">${r.read_count} / ${totalStudents}</td>
               <td class="num">

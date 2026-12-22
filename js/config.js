@@ -23,8 +23,14 @@ window.APP_CONFIG = {
   GAS_WEB_APP_URL: "https://script.google.com/macros/s/AKfycbxTWYDzJ_lKa2n4RIt9yFDZep4qzXs6WxESuinSPIpylmobNDjwAxO8Zgfo3dUEJWHn/exec",
 
   TOTAL_UNITS: 16,
-  MAX_UNLOCKED_UNIT: 13, // หน่วยหลักที่เปิดต่อเนื่อง (1–13)
-  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8, 9&10, 11, 12 และ 13 (ล็อก 14–16)
+  MAX_UNLOCKED_UNIT: 10, // หน่วยหลักที่เปิดต่อเนื่อง (1–10)
+  UNLOCKED_UNITS: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], // เปิดให้เรียนหน่วยที่ 1–4, 5&6, 7&8 และ 9&10 (ล็อก 11–16)
+  UNIT_UNLOCK_SCHEDULE: {
+    // ปลดล็อกอัตโนมัติทุกวันจันทร์ เวลา 08:00 น. (+07:00) โดย GitHub Actions (.github/workflows/weekly-unlock.yml)
+    11: "2026-12-28T08:00:00+07:00",
+    12: "2027-01-04T08:00:00+07:00",
+    13: "2027-01-11T08:00:00+07:00"
+  },
   QUESTIONS_PER_UNIT: 10,
   PASS_SCORE_PER_UNIT: 8, // เกณฑ์ผ่าน 80% (8 จาก 10 ข้อ)
   PASS_PERCENTAGE: 80,

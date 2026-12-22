@@ -63,7 +63,8 @@ const IN_PAGE_FLOW = String.raw`
   check("login: admin shell visible", shown($("#admin-shell")) && !shown($("#admin-auth-screen")));
   check("login: default pwd banner shown", shown($("#admin-default-pwd-banner")));
   check("overview: 6 seeded students loaded", $("#kpi-total-students").textContent.trim() === "6 คน", $("#kpi-total-students").textContent);
-  check("overview: SVG chart rendered with bars", $$("#admin-unit-chart-host .admin-chart-col").length >= 9);
+  const expectedOpenBars = window.APP_CONFIG.UNITS_METADATA.filter((m) => !window.AppUtils.isUnitLocked(m.no)).length;
+  check("overview: SVG chart rendered with bars", $$("#admin-unit-chart-host .admin-chart-col").length === expectedOpenBars, "got=" + $$("#admin-unit-chart-host .admin-chart-col").length + " exp=" + expectedOpenBars);
   check("overview: attention queue rendered", $$("#admin-attention-list .admin-attention-btn").length >= 2);
   check("overview: recent logs rendered", $$("#admin-overview-logs-tbody tr").length >= 4);
 

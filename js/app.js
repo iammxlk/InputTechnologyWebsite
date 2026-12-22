@@ -77,8 +77,11 @@
       : Math.max(1, Math.min(CFG.TOTAL_UNITS, Number(unitNo) || 1));
     if (window.AppUtils?.isUnitLocked?.(targetNo)) {
       const disp = window.AppUtils?.getUnitDisplayNo ? window.AppUtils.getUnitDisplayNo(targetNo) : targetNo;
+      const unlockLabel = window.AppUtils?.getUnitUnlockLabel ? window.AppUtils.getUnitUnlockLabel(targetNo) : "";
       window.AppUtils?.showToast(
-        `หน่วยที่ ${disp} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
+        unlockLabel
+          ? `หน่วยที่ ${disp} ยังล็อกอยู่ (${unlockLabel})`
+          : `หน่วยที่ ${disp} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
         "warn"
       );
       window.SoundEngine?.playError?.();
@@ -310,7 +313,9 @@
         const span = window.AppUtils.getUnitSyncNos ? window.AppUtils.getUnitSyncNos(u).length : 1;
         const spanAttr = span > 1 ? ` style="grid-column: span ${span}"` : "";
         if (st.locked) {
-          return `<button type="button" class="unit-map-cell is-idle"${spanAttr} disabled aria-label="หน่วยที่ ${esc(disp)} ล็อกอยู่" title="หน่วยที่ ${esc(disp)} ล็อกอยู่ (อยู่ระหว่างปรับปรุงเนื้อหา)">${esc(badge)}</button>`;
+          const unlockLabel = window.AppUtils?.getUnitUnlockLabel ? window.AppUtils.getUnitUnlockLabel(u) : "";
+          const lockReason = unlockLabel || "อยู่ระหว่างปรับปรุงเนื้อหา";
+          return `<button type="button" class="unit-map-cell is-idle"${spanAttr} disabled aria-label="หน่วยที่ ${esc(disp)} ล็อกอยู่ ${esc(lockReason)}" title="หน่วยที่ ${esc(disp)} ล็อกอยู่ (${esc(lockReason)})">${esc(badge)}</button>`;
         }
         const cls = st.passed ? "is-pass" : st.stepsDone > 0 || st.attempts > 0 ? "is-progress" : "is-idle";
         const label = st.passed ? "ผ่านเกณฑ์แล้ว" : cls === "is-progress" ? "กำลังเรียน" : "ยังไม่เริ่ม";
@@ -417,7 +422,8 @@
             const bestScore = Number(prog.best_quiz_score || 0);
             const bestTime = Number(prog.best_quiz_time_sec || 0);
 
-            let readLabel = isLocked ? "ยังไม่เปิดให้เรียน" : "ยังไม่ได้เรียน";
+            const unlockLabel = isLocked && window.AppUtils?.getUnitUnlockLabel ? window.AppUtils.getUnitUnlockLabel(u) : "";
+            let readLabel = isLocked ? (unlockLabel || "ยังไม่เปิดให้เรียน") : "ยังไม่ได้เรียน";
             let readClass = "";
             if (!isLocked) {
               if (isRead) {

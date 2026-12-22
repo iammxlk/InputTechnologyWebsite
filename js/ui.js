@@ -75,6 +75,41 @@
     return null;
   }
 
+  const TH_DAYS_SHORT = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+  const TH_MONTHS_SHORT = [
+    "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+    "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+  ];
+
+  function getUnitUnlockAt(unitOrNo) {
+    const schedule = CFG.UNIT_UNLOCK_SCHEDULE;
+    if (!schedule || typeof schedule !== "object") return "";
+    const canonical =
+      unitOrNo && typeof unitOrNo === "object"
+        ? getCanonicalUnitNo(unitOrNo.no)
+        : getCanonicalUnitNo(unitOrNo);
+    const iso = schedule[canonical] || schedule[String(canonical)] || "";
+    if (!iso || Number.isNaN(Date.parse(iso))) return "";
+    return String(iso);
+  }
+
+  function getUnitUnlockLabel(unitOrNo, opts = {}) {
+    const iso = getUnitUnlockAt(unitOrNo);
+    if (!iso) return "";
+    const ms = Date.parse(iso);
+    const bkk = new Date(ms + 7 * 60 * 60 * 1000);
+    const dow = TH_DAYS_SHORT[bkk.getUTCDay()];
+    const day = bkk.getUTCDate();
+    const mon = TH_MONTHS_SHORT[bkk.getUTCMonth()];
+    const yr = bkk.getUTCFullYear() + 543;
+    const hh = String(bkk.getUTCHours()).padStart(2, "0");
+    const mm = String(bkk.getUTCMinutes()).padStart(2, "0");
+    if (opts.compact) {
+      return `เปิด ${day} ${mon}`;
+    }
+    return `เปิด ${dow} ${day} ${mon} ${yr} (${hh}:${mm} น.)`;
+  }
+
   function isUnitLocked(unitNo) {
     const canonical = getCanonicalUnitNo(unitNo);
     if (Array.isArray(CFG.UNLOCKED_UNITS)) {
@@ -138,8 +173,11 @@
       ? "เรียนต่อ"
       : "เข้าเรียน";
 
+    const unlockLabel = st.locked ? getUnitUnlockLabel(unit) : "";
     const metaHtml = st.locked
-      ? `${icon("lock")}<span>อยู่ระหว่างปรับปรุงเนื้อหา</span>`
+      ? unlockLabel
+        ? `${icon("clock")}<span>${esc(unlockLabel)}</span>`
+        : `${icon("lock")}<span>อยู่ระหว่างปรับปรุงเนื้อหา</span>`
       : st.attempts > 0 && Number(st.prog.best_quiz_time_sec) > 0
       ? `${icon("clock")}<span>เวลาเร็วสุด ${Utils.formatDuration(st.prog.best_quiz_time_sec)}</span>`
       : st.available
@@ -450,6 +488,8 @@
   Utils.getUnitBadgeText = getUnitBadgeText;
   Utils.getUnitSyncNos = getUnitSyncNos;
   Utils.getNextUnitMeta = getNextUnitMeta;
+  Utils.getUnitUnlockAt = getUnitUnlockAt;
+  Utils.getUnitUnlockLabel = getUnitUnlockLabel;
   Utils.isUnitLocked = isUnitLocked;
   Utils.getUnitState = getUnitState;
   Utils.renderLessonCard = renderLessonCard;

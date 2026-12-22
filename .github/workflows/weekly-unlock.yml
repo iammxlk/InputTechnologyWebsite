@@ -1,0 +1,54 @@
+name: Weekly Unit Unlock Schedule
+
+on:
+  schedule:
+    # Every Monday at 08:00 AM Asia/Bangkok (01:00 UTC)
+    - cron: "0 1 * * 1"
+    # Idempotent safety check at 09:00 AM Asia/Bangkok (02:00 UTC) in case of runner delay
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-unit-unlock
+  cancel-in-progress: false
+
+jobs:
+  unlock-due-units:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Apply scheduled unit unlocks
+        id: apply
+        run: |
+          OUT=$(node tools/apply-unlock-schedule.js)
+          echo "$OUT"
+          echo "summary=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Run design audit and content verification
+        run: |
+          node tools/audit-design.js
+          node tools/verify-content.js
+
+      - name: Commit and push unlocked unit(s)
+        run: |
+          if git diff --quiet; then
+            echo "No schedule changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add js/config.js index.html admin.html
+          git commit -m "chore(schedule): ${{ steps.apply.outputs.summary }}"
+          git push origin HEAD:main
