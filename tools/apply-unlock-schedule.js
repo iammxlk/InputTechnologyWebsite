@@ -23,7 +23,10 @@ function parseArgs(argv) {
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === "--dry-run") {
       dryRun = true;
-    } else if (argv[i] === "--now" && argv[i + 1]) {
+    } else if (argv[i] === "--now") {
+      if (!argv[i + 1] || argv[i + 1].startsWith("--")) {
+        throw new Error("Missing timestamp value after --now");
+      }
       nowIso = argv[i + 1];
       i += 1;
     }
@@ -125,6 +128,12 @@ function main() {
   const verified = loadConfig(nextSrc);
   if (JSON.stringify(verified.UNLOCKED_UNITS) !== JSON.stringify(nextUnlocked)) {
     throw new Error("Verification failed: updated UNLOCKED_UNITS mismatch.");
+  }
+  if (Number(verified.MAX_UNLOCKED_UNIT) !== contiguousMax) {
+    throw new Error("Verification failed: updated MAX_UNLOCKED_UNIT mismatch.");
+  }
+  if (JSON.stringify(verified.UNIT_UNLOCK_SCHEDULE || {}) !== JSON.stringify(remainingSchedule)) {
+    throw new Error("Verification failed: updated UNIT_UNLOCK_SCHEDULE mismatch.");
   }
 
   console.log(

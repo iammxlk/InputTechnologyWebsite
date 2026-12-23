@@ -20,15 +20,14 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=5.9" />
-  <link rel="stylesheet" href="css/base.css?v=5.9" />
-  <link rel="stylesheet" href="css/layout.css?v=5.9" />
-  <link rel="stylesheet" href="css/home.css?v=5.4" />
-  <link rel="stylesheet" href="css/simulator.css?v=5.4" />
-  <link rel="stylesheet" href="css/lessons.css?v=5.4" />
-  <link rel="stylesheet" href="css/ean13.css?v=5.4" />
-  <link rel="stylesheet" href="css/quiz.css?v=5.4" />
-  <link rel="stylesheet" href="css/fx.css?v=5.4" />
+  <link rel="stylesheet" href="css/tokens.css?v=6.5" />
+  <link rel="stylesheet" href="css/base.css?v=6.5" />
+  <link rel="stylesheet" href="css/layout.css?v=6.5" />
+  <link rel="stylesheet" href="css/home.css?v=6.5" />
+  <link rel="stylesheet" href="css/simulator.css?v=6.5" />
+  <link rel="stylesheet" href="css/lessons.css?v=6.5" />
+  <link rel="stylesheet" href="css/quiz.css?v=6.5" />
+  <link rel="stylesheet" href="css/fx.css?v=6.5" />
 
   <!-- กำหนดธีมและโหมดการเคลื่อนไหวก่อนวาดหน้า เพื่อไม่ให้สีแฟลช -->
   <script>
@@ -299,7 +298,7 @@
               <span class="auth-spec-text">ออกใบเกียรติบัตรทันทีที่ครบ 100%</span>
             </li>
             <li class="auth-spec-box auth-spec-box--mascot" aria-hidden="true">
-              <img src="images/mascot/mascot-keyboard.png" alt="" class="mascot-sticker" />
+              <img src="images/mascot/mascot-keyboard.webp" alt="" class="mascot-sticker" decoding="async" />
             </li>
           </ul>
         </div>
@@ -896,7 +895,7 @@
           <div id="progress-cert-gate-box" class="progress-cert-gate-box">
             <div class="cert-gate-info">
               <span class="mascot-plate" aria-hidden="true">
-                <img src="images/mascot/mascot-cert.png" alt="" class="mascot-sticker" loading="lazy" />
+                <img src="images/mascot/mascot-cert.webp" alt="" class="mascot-sticker" loading="lazy" decoding="async" />
               </span>
               <div>
                 <div class="cert-gate-title-row">
@@ -960,10 +959,12 @@
                   src="images/creator-anupong.jpg"
                   alt="นายอนุพงศ์ พลายรักษา (ครูอาร์ท) ครูผู้สอนและผู้จัดทำสื่อบทเรียนคอมพิวเตอร์ช่วยสอน"
                   class="creator-portrait-img"
+                  loading="lazy"
+                  decoding="async"
                 />
               </div>
               <div class="creator-school-chip">
-                <img src="cdti-logo.png" alt="โลโก้สถาบันเทคโนโลยีจิตรลดา" class="creator-school-logo" />
+                <img src="cdti-logo.png" alt="โลโก้สถาบันเทคโนโลยีจิตรลดา" class="creator-school-logo" loading="lazy" decoding="async" />
                 <div class="creator-school-meta">
                   <span class="creator-school-code">CDTI VOCATIONAL SCHOOL</span>
                   <span class="creator-school-name">โรงเรียนจิตรลดาวิชาชีพ</span>
@@ -1265,7 +1266,7 @@
   <!-- ผู้ช่วยแนะนำการเรียน -->
   <aside id="studio-mascot-companion" class="studio-mascot-companion" aria-label="ผู้ช่วยแนะนำการเรียน">
     <button id="mascot-companion-trigger" type="button" class="mascot-companion-btn" aria-label="คลิกเพื่อดูเคล็ดลับการเรียนจากผู้ช่วย" title="คลิกเพื่อดูเคล็ดลับการเรียน">
-      <img id="mascot-companion-img" src="images/mascot/mascot-study.png" alt="ตัวการ์ตูนผู้ช่วยการเรียน" class="mascot-companion-avatar" />
+      <img id="mascot-companion-img" src="images/mascot/mascot-study.webp" alt="ตัวการ์ตูนผู้ช่วยการเรียน" class="mascot-companion-avatar" decoding="async" />
     </button>
     <div id="mascot-companion-bubble" class="mascot-companion-bubble">
       <p id="mascot-companion-text" class="mascot-companion-text">สวัสดี ลงชื่อเข้าใช้ด้วยรหัสนักเรียนเพื่อเริ่มบทเรียนได้เลย</p>
@@ -1277,19 +1278,18 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script src="js/config.js?v=6.4"></script>
-  <script src="js/sound.js?v=5.9"></script>
-  <script src="js/api.js?v=5.9"></script>
-  <script src="js/motion.js?v=5.9"></script>
-  <script src="js/ui.js?v=6.4"></script>
-  <script src="js/auth.js?v=5.9"></script>
-  <script src="js/certificate.js?v=5.6"></script>
-  <script src="js/curriculum-part1.js?v=5.5"></script>
-  <script src="js/curriculum-part2.js?v=6.3"></script>
-  <script src="js/ean13-guide.js?v=5.4"></script>
-  <script src="js/learning.js?v=5.5"></script>
-  <script src="js/mascot.js?v=5.5"></script>
-  <script src="js/app.js?v=6.4"></script>
-  <script src="js/fx.js?v=5.4"></script>
+  <script defer src="js/config.js?v=6.5"></script>
+  <script defer src="js/sound.js?v=6.5"></script>
+  <script defer src="js/api.js?v=6.5"></script>
+  <script defer src="js/motion.js?v=6.5"></script>
+  <script defer src="js/ui.js?v=6.5"></script>
+  <script defer src="js/auth.js?v=6.5"></script>
+  <script defer src="js/certificate.js?v=6.5"></script>
+  <script defer src="js/curriculum-part1.js?v=6.5"></script>
+  <script defer src="js/curriculum-part2.js?v=6.5"></script>
+  <script defer src="js/learning.js?v=6.5"></script>
+  <script defer src="js/mascot.js?v=6.5"></script>
+  <script defer src="js/app.js?v=6.5"></script>
+  <script defer src="js/fx.js?v=6.5"></script>
 </body>
 </html>

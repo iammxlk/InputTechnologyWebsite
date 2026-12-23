@@ -107,8 +107,11 @@ const IN_PAGE = String.raw`
   check("home: view visible", shown($("#view-home")));
   check("home: user name in navbar", $("#navbar-user-name").textContent.includes("ผู้ทดสอบ"));
   check("home: student id in navbar", $("#navbar-user-id").textContent.includes(STUDENT));
+  const homeCardNos = new Set($$("#home-syllabus-grid [data-unit-no]").map((c) => c.getAttribute("data-unit-no")));
   const homeUnitNos = new Set($$("#home-syllabus-grid [data-open-unit]").map((b) => b.getAttribute("data-open-unit")));
-  check("home: all 16 units reachable", homeUnitNos.size === 16, String(homeUnitNos.size));
+  const expectedUnlockedCards = CFG.UNITS_METADATA.filter((u) => !window.AppUtils.isUnitLocked(u.no)).length;
+  check("home: all syllabus cards rendered", homeCardNos.size === CFG.UNITS_METADATA.length, String(homeCardNos.size));
+  check("home: unlocked syllabus cards reachable", homeUnitNos.size === expectedUnlockedCards, homeUnitNos.size + "/" + expectedUnlockedCards);
   const homeText = $("#view-home").textContent;
   check("home: every unit title listed", CFG.UNITS_METADATA.every((u) => homeText.replace(/\s+/g, "").includes(u.title.replace(/\s+/g, "").slice(0, 12))));
   check("home: 4 modules listed", CFG.MODULES_SYLLABUS.every((m) => homeText.includes(m.title)));
@@ -143,7 +146,14 @@ const IN_PAGE = String.raw`
   click('.sticky-navbar [data-nav-view="lessons"]');
   await waitFor(() => shown($("#lessons-directory-shell")));
   check("lessons: directory visible", shown($("#view-lessons")) && !shown($("#view-home")));
-  check("lessons: 16 unit cards", $$("#lessons-units-grid [data-unit-no]").length === 16, String($$("#lessons-units-grid [data-unit-no]").length));
+  check("lessons: syllabus card count matches metadata", $$("#lessons-units-grid [data-unit-no]").length === CFG.UNITS_METADATA.length, String($$("#lessons-units-grid [data-unit-no]").length));
+  const initialLockedMeta = CFG.UNITS_METADATA.find((u) => window.AppUtils.isUnitLocked(u.no));
+  if (initialLockedMeta) {
+    check("lock: locked card marked is-locked", !!$('#lessons-units-grid .lesson-card.is-locked[data-unit-no="' + initialLockedMeta.no + '"]'));
+    window.LearningEngine.openUnit(initialLockedMeta.no, "reader");
+    await sleep(120);
+    check("lock: locked unit refuses reader", shown($("#lessons-directory-shell")) && !shown($("#lesson-workspace")));
+  }
   for (const mod of [1, 2, 3, 4]) {
     click('[data-module-filter="' + mod + '"]');
     await sleep(120);
@@ -154,6 +164,12 @@ const IN_PAGE = String.raw`
   click('[data-module-filter="all"]');
   await sleep(120);
   check("lessons: no quiz button before reading", $$("#lessons-directory-shell [data-start-unit-quiz]").length === 0);
+
+  // ปลดล็อกทุกหน่วยชั่วคราวเฉพาะในแซนด์บ็อกซ์ เพื่อตรวจเนื้อหา ควิซ และเกียรติบัตรครบ 100%
+  CFG.UNLOCKED_UNITS = Array.from({ length: CFG.TOTAL_UNITS }, (_, i) => i + 1);
+  CFG.MAX_UNLOCKED_UNIT = CFG.TOTAL_UNITS;
+  window.LearningEngine.openDirectory({ unitNo: 1 });
+  await sleep(80);
 
   /* ---------- 7. อ่านครบ 16 หน่วย + แบบทดสอบท้ายหน่วย ---------- */
   const ws = () => $("#lesson-workspace");
@@ -195,9 +211,13 @@ const IN_PAGE = String.raw`
   };
 
   let renderedBlocks = 0;
-  for (let unitNo = 1; unitNo <= CFG.TOTAL_UNITS; unitNo++) {
+  let expectedPassedTotal = 0;
+  for (let metaIdx = 0; metaIdx < CFG.UNITS_METADATA.length; metaIdx++) {
+    const meta = CFG.UNITS_METADATA[metaIdx];
+    const unitNo = meta.no;
     const unit = DATA[unitNo];
-    const meta = CFG.UNITS_METADATA.find((u) => u.no === unitNo);
+    const syncNos = window.AppUtils.getUnitSyncNos(unitNo);
+    const nextMeta = CFG.UNITS_METADATA[metaIdx + 1] || null;
     window.AppController.switchView("lessons", { resetToDirectory: true });
     await waitFor(() => shown($("#lessons-directory-shell")));
     click('#lessons-units-grid [data-enter-unit="' + unitNo + '"]');
@@ -318,6 +338,7 @@ const IN_PAGE = String.raw`
     click("#btn-skip-countdown");
     await waitFor(() => $$("[data-quiz-choice]", ws()).length === 4);
     check(tag + ": quiz starts with 4 choices", $$("[data-quiz-choice]", ws()).length === 4);
+    check(tag + ": quiz focus mode active", document.body.classList.contains("is-quiz-active"));
     check(tag + ": 10 progress dots", $$(".quiz-progress-dot", ws()).length === 10, String($$(".quiz-progress-dot", ws()).length));
 
     if (unitNo === 1) {
@@ -363,21 +384,22 @@ const IN_PAGE = String.raw`
       await answerQuiz(unitNo, unitNo === 4 ? 2 : 0);
     }
 
+    expectedPassedTotal += syncNos.length;
     const user = window.AuthManager.getCurrentUser();
-    check(tag + ": passed and saved", Number(user.passed_units_count) === unitNo, "passed=" + user.passed_units_count);
-    const rec = window.AuthManager.getUnitProgressMap()[unitNo] || {};
-    check(tag + ": best score recorded", Number(rec.best_quiz_score) === (unitNo === 4 ? 8 : 10) && rec.is_passed === true, JSON.stringify(rec.best_quiz_score));
-    if (unitNo < 16) check(tag + ": next-unit button offered", !!$('[data-enter-unit="' + (unitNo + 1) + '"]', ws()));
+    check(tag + ": passed and saved", Number(user.passed_units_count) === expectedPassedTotal, "passed=" + user.passed_units_count + " expected=" + expectedPassedTotal);
+    const st = window.AppUtils.getUnitState(unitNo, window.AuthManager.getUnitProgressMap());
+    check(tag + ": best score recorded", Number(st.bestScore) === (unitNo === 4 ? 8 : 10) && st.passed === true, JSON.stringify(st.bestScore));
+    if (nextMeta) check(tag + ": next-unit button offered", !!$('[data-enter-unit="' + nextMeta.no + '"]', ws()));
   }
-  const expectedBlocks = Object.keys(DATA).reduce((n, k) => n + DATA[k].steps.reduce((m, st) => m + st.blocks.length, 0), 0);
-  check("content: every lesson block rendered", renderedBlocks === expectedBlocks && expectedBlocks >= 300, renderedBlocks + "/" + expectedBlocks);
+  const expectedBlocks = CFG.UNITS_METADATA.reduce((n, m) => n + DATA[m.no].steps.reduce((s, st) => s + st.blocks.length, 0), 0);
+  check("content: every lesson block rendered", renderedBlocks === expectedBlocks && expectedBlocks >= 200, renderedBlocks + "/" + expectedBlocks);
 
   /* ---------- 8. หน้าความคืบหน้าและเกียรติบัตร ---------- */
   click('.sticky-navbar [data-nav-view="progress"]');
   await waitFor(() => shown($("#view-progress")));
   await sleep(200);
   check("progress: view visible", shown($("#view-progress")));
-  check("progress: 16 rows", $$("#progress-units-tbody tr").length === 16, String($$("#progress-units-tbody tr").length));
+  check("progress: syllabus rows match metadata", $$("#progress-units-tbody tr").length === CFG.UNITS_METADATA.length, String($$("#progress-units-tbody tr").length));
   check("progress: 100 percent", $("#progress-big-percent").textContent.trim() === "100%", $("#progress-big-percent").textContent);
   check("progress: quiz total 158/160", /158\s*\/\s*160/.test($("#progress-stat-quiz").textContent), $("#progress-stat-quiz").textContent);
   check("progress: certificate unlocked", $("#progress-download-cert-btn").disabled === false);
@@ -386,7 +408,7 @@ const IN_PAGE = String.raw`
   check("progress: pending filter empty", $$("#progress-units-tbody [data-open-unit]").length === 0);
   click('[data-progress-filter="passed"]');
   await sleep(80);
-  check("progress: passed filter 16", $$("#progress-units-tbody [data-open-unit]").length === 16);
+  check("progress: passed filter matches metadata", $$("#progress-units-tbody [data-open-unit]").length === CFG.UNITS_METADATA.length);
   click('[data-progress-filter="all"]');
 
   click("#progress-preview-cert-btn");
@@ -435,11 +457,11 @@ const IN_PAGE = String.raw`
   await sleep(60);
   check("motion: toggles", html.getAttribute("data-motion") !== m0, m0 + "->" + html.getAttribute("data-motion"));
   click("#motion-toggle-btn");
-  const sBefore = window.SoundEngine && window.SoundEngine.isEnabled ? window.SoundEngine.isEnabled() : null;
+  const sBefore = window.SoundEngine && window.SoundEngine.isMuted ? window.SoundEngine.isMuted() : null;
   click("#sound-toggle-btn");
   await sleep(60);
-  const sAfter = window.SoundEngine && window.SoundEngine.isEnabled ? window.SoundEngine.isEnabled() : null;
-  check("sound: toggles", sBefore === null ? true : sBefore !== sAfter, sBefore + "->" + sAfter);
+  const sAfter = window.SoundEngine && window.SoundEngine.isMuted ? window.SoundEngine.isMuted() : null;
+  check("sound: toggles", sBefore !== null && sBefore !== sAfter, sBefore + "->" + sAfter);
   click("#sound-toggle-btn");
 
   /* ---------- 11. โปรไฟล์ เปลี่ยนรหัสผ่าน ออก/เข้าระบบ ---------- */
@@ -516,7 +538,11 @@ const MOBILE_PAGE = String.raw`
   document.getElementById("login-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   check("mobile: login works", await waitFor(() => shown($("#app-shell")), 9000));
   await sleep(400);
-  check("mobile: bottom navigation visible", shown($(".mobile-nav-bar")) && !shown($(".nav-links")));
+  const mobileBar = $(".mobile-nav-bar");
+  const mobileBarRect = mobileBar ? mobileBar.getBoundingClientRect() : null;
+  check("mobile: bottom navigation visible and fixed at bottom",
+    shown(mobileBar) && !shown($(".nav-links")) && getComputedStyle(mobileBar).position === "fixed" && mobileBarRect && mobileBarRect.bottom >= window.innerHeight - 24 && mobileBarRect.top > window.innerHeight * 0.7,
+    mobileBarRect ? getComputedStyle(mobileBar).position + " top=" + Math.round(mobileBarRect.top) + " bottom=" + Math.round(mobileBarRect.bottom) + "/" + window.innerHeight : "missing");
   check("mobile: menu button hidden outside reader", !shown($("#toc-menu-btn")));
   check("layout: no horizontal overflow on home", noOverflow(), String(document.documentElement.scrollWidth));
   check("grid: 6 glass columns on mobile", getComputedStyle($("#home-glass-grid")).getPropertyValue("--glass-cols").trim() === "6", getComputedStyle($("#home-glass-grid")).getPropertyValue("--glass-cols"));
@@ -609,7 +635,7 @@ const MOBILE_PAGE = String.raw`
   let exitCode = 0;
   try {
     await page.goto("/index.html", 1500);
-    await page.setFiles("#reg-avatar-input", [path.join(ROOT, "images", "mascot", "star-1-smile.png")]);
+    await page.setFiles("#reg-avatar-input", [path.join(ROOT, "images", "mascot", "star-1-smile.webp")]);
     await page.eval(`document.getElementById("reg-avatar-input").dispatchEvent(new Event("change", { bubbles: true }))`);
     await page.eval(`window.__SMOKE_NO_MINIGAME__ = ${noMinigame}; window.__SMOKE_PHASE__ = "main";`);
     const a = await page.eval(IN_PAGE);

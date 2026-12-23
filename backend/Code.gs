@@ -54,7 +54,6 @@ const CONFIG = {
 
 function doGet(e) {
   try {
-    ensureAllSheetsInitialized_();
     const action = (e && e.parameter && e.parameter.action) || "ping";
 
     if (action === "ping") {
@@ -64,6 +63,8 @@ function doGet(e) {
         timestamp: new Date().toISOString()
       });
     }
+
+    ensureAllSheetsInitializedCached_();
 
     if (action === "leaderboard") {
       const studentId = (e && e.parameter && e.parameter.student_id) || "";
@@ -81,13 +82,11 @@ function doPost(e) {
   let hasLock = false;
 
   try {
-    ensureAllSheetsInitialized_();
-
     const rawBody = e && e.postData && e.postData.contents ? e.postData.contents : "{}";
     const payload = JSON.parse(rawBody);
     const action = String(payload.action || "").trim();
 
-    // ใช้ ScriptLock เฉพาะคำสั่งที่มีการเขียนข้อมูล เพื่อรองรับการส่งพร้อมกันทั้งห้องเรียน
+    // ใช้ ScriptLock เฉพาะคำสั่งที่มีการเขียนข้อมูลหรืออัปเดตตัวนับสิทธิ์ เพื่อรองรับการส่งพร้อมกันทั้งห้องเรียน
     const writeActions = [
       "register",
       "change_password",
@@ -96,6 +95,7 @@ function doPost(e) {
       "submit_unit_quiz",
       "submit_minigame",
       "claim_certificate",
+      "admin_login",
       "admin_change_password",
       "admin_reset_password",
       "admin_update_student",
@@ -106,6 +106,10 @@ function doPost(e) {
     if (writeActions.indexOf(action) !== -1) {
       lock.waitLock(15000);
       hasLock = true;
+    }
+
+    if (action !== "admin_verify_session") {
+      ensureAllSheetsInitializedCached_(hasLock);
     }
 
     let result;
@@ -215,6 +219,26 @@ function getSpreadsheet_() {
   return SpreadsheetApp.getActiveSpreadsheet();
 }
 
+function ensureAllSheetsInitializedCached_(alreadyLocked) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("cdti_sheets_init_v1") === "1") {
+    return;
+  }
+  let localLock = null;
+  if (!alreadyLocked) {
+    localLock = LockService.getScriptLock();
+    localLock.waitLock(10000);
+  }
+  try {
+    if (cache.get("cdti_sheets_init_v1") !== "1") {
+      ensureAllSheetsInitialized_();
+      cache.put("cdti_sheets_init_v1", "1", 21600);
+    }
+  } finally {
+    if (localLock) localLock.releaseLock();
+  }
+}
+
 function ensureAllSheetsInitialized_() {
   const ss = getSpreadsheet_();
 
@@ -310,11 +334,20 @@ function saveBase64AvatarToDrive_(studentId, base64DataUrl, oldFileId) {
     return { avatarUrl: "", fileId: "" };
   }
 
-  const matches = base64DataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-  const mimeType = matches ? matches[1] : "image/jpeg";
-  const rawBase64 = matches ? matches[2] : base64DataUrl;
+  const matches = base64DataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,(.+)$/i);
+  if (!matches) {
+    throw new Error("รองรับเฉพาะไฟล์รูปภาพ JPG, PNG หรือ WEBP เท่านั้น");
+  }
+  const mimeType = matches[1].toLowerCase() === "image/jpg" ? "image/jpeg" : matches[1].toLowerCase();
+  const rawBase64 = matches[2];
+  if (rawBase64.length > 850000) {
+    throw new Error("ขนาดไฟล์รูปโปรไฟล์ใหญ่เกินกำหนด (ไม่เกิน 600 KB)");
+  }
 
   const bytes = Utilities.base64Decode(rawBase64);
+  if (bytes.length > 614400) {
+    throw new Error("ขนาดไฟล์รูปโปรไฟล์ใหญ่เกินกำหนด (ไม่เกิน 600 KB)");
+  }
   const ext = mimeType.indexOf("png") !== -1 ? "png" : mimeType.indexOf("webp") !== -1 ? "webp" : "jpg";
   const safeId = String(studentId).replace(/[^a-zA-Z0-9_-]/g, "");
   const fileName = "avatar_" + safeId + "_" + new Date().getTime() + "." + ext;
@@ -488,7 +521,7 @@ function handleLogin_(payload) {
   const salt = String(found.row[2] || "");
   const checkHash = hashPassword_(password, salt);
 
-  if (checkHash !== storedHash) {
+  if (!constantTimeEqual_(checkHash, storedHash)) {
     return { ok: false, error: "รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง" };
   }
 
@@ -553,7 +586,7 @@ function handleChangePassword_(payload) {
 
   const storedHash = String(found.row[1] || "");
   const storedSalt = String(found.row[2] || "");
-  if (hashPassword_(currentPassword, storedSalt) !== storedHash) {
+  if (!constantTimeEqual_(hashPassword_(currentPassword, storedSalt), storedHash)) {
     return { ok: false, error: "รหัสผ่านปัจจุบันไม่ถูกต้อง" };
   }
 
@@ -654,147 +687,271 @@ function getUserMiniGameMap_(ss, studentId) {
   return map;
 }
 
+function loadStudentUnitProgressWithRows_(ss, studentId) {
+  const sheet = ss.getSheetByName(CONFIG.SHEETS.UNIT_PROGRESS);
+  const lastRow = sheet.getLastRow();
+  const map = {};
+  const rowIndexByUnit = {};
+  if (lastRow < 2) return { sheet: sheet, map: map, rowIndexByUnit: rowIndexByUnit };
+
+  const rows = sheet.getRange(2, 1, lastRow - 1, 10).getValues();
+  const target = String(studentId).trim().toLowerCase();
+
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][1]).trim().toLowerCase() === target) {
+      const unitNo = Number(rows[i][2]);
+      rowIndexByUnit[unitNo] = i + 2;
+      map[unitNo] = {
+        unit_no: unitNo,
+        steps_completed: Number(rows[i][3] || 0),
+        is_content_read: rows[i][4] === true || String(rows[i][4]).toUpperCase() === "TRUE",
+        best_quiz_score: Number(rows[i][5] || 0),
+        best_quiz_time_sec: Number(rows[i][6] || 0),
+        is_passed: rows[i][7] === true || String(rows[i][7]).toUpperCase() === "TRUE",
+        attempts_count: Number(rows[i][8] || 0),
+        updated_at: String(rows[i][9] || "")
+      };
+    }
+  }
+  return { sheet: sheet, map: map, rowIndexByUnit: rowIndexByUnit };
+}
+
 function handleSaveStepProgress_(payload) {
   const studentId = String(payload.student_id || "").trim();
-  const unitNo = Number(payload.unit_no || 0);
-  const stepsCompleted = Number(payload.steps_completed || 0);
+  const rawUnits = Array.isArray(payload.unit_nos) && payload.unit_nos.length
+    ? payload.unit_nos
+    : [payload.unit_no];
+  const unitNos = rawUnits
+    .map(function (n) { return Number(n || 0); })
+    .filter(function (n) { return n >= 1 && n <= CONFIG.TOTAL_UNITS; });
+  const stepsCompleted = Math.max(0, Number(payload.steps_completed || 0));
   const isContentRead = Boolean(payload.is_content_read);
 
-  if (!studentId || unitNo < 1 || unitNo > CONFIG.TOTAL_UNITS) {
+  if (!studentId || !unitNos.length) {
     return { ok: false, error: "ข้อมูลหน่วยการเรียนไม่ถูกต้อง" };
   }
 
   const ss = getSpreadsheet_();
-  const sheet = ss.getSheetByName(CONFIG.SHEETS.UNIT_PROGRESS);
-  const recordId = studentId + "_U" + ("0" + unitNo).slice(-2);
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const foundUser = findUserRowByStudentId_(usersSheet, studentId);
+  if (!foundUser) {
+    return { ok: false, error: "ไม่พบบัญชีผู้เรียนในระบบ" };
+  }
+  const realId = String(foundUser.row[0]);
+  const loaded = loadStudentUnitProgressWithRows_(ss, realId);
+  const sheet = loaded.sheet;
+  const unitMap = loaded.map;
+  const rowIndexByUnit = loaded.rowIndexByUnit;
   const nowIso = new Date().toISOString();
 
-  const existing = findRecordRowById_(sheet, recordId, 10);
-  if (existing) {
-    const r = existing.row;
-    const mergedSteps = Math.max(Number(r[3] || 0), stepsCompleted);
-    const mergedRead =
-      r[4] === true || String(r[4]).toUpperCase() === "TRUE" || isContentRead;
-    const bestScore = Number(r[5] || 0);
-    const isPassed = mergedRead && bestScore >= CONFIG.QUIZ_PASS_SCORE;
+  let newlyCompletedReadUnit = 0;
 
-    const updatedRow = [
-      recordId,
-      studentId,
-      unitNo,
-      mergedSteps,
-      mergedRead,
-      bestScore,
-      Number(r[6] || 0),
-      isPassed,
-      Number(r[8] || 0),
-      nowIso
-    ];
-    sheet.getRange(existing.rowIndex, 1, 1, 10).setValues([updatedRow]);
-  } else {
-    sheet.appendRow([
-      recordId,
-      studentId,
-      unitNo,
-      stepsCompleted,
-      isContentRead,
+  unitNos.forEach(function (unitNo) {
+    const recordId = realId + "_U" + ("0" + unitNo).slice(-2);
+    const prev = unitMap[unitNo];
+    const rowIndex = rowIndexByUnit[unitNo];
+
+    if (prev && rowIndex) {
+      const wasRead = Boolean(prev.is_content_read);
+      const mergedSteps = Math.max(Number(prev.steps_completed || 0), stepsCompleted);
+      const mergedRead = wasRead || isContentRead;
+      const bestScore = Number(prev.best_quiz_score || 0);
+      const isPassed = mergedRead && bestScore >= CONFIG.QUIZ_PASS_SCORE;
+      if (!wasRead && mergedRead && !newlyCompletedReadUnit) {
+        newlyCompletedReadUnit = unitNo;
+      }
+
+      const updatedRow = [
+        recordId,
+        realId,
+        unitNo,
+        mergedSteps,
+        mergedRead,
+        bestScore,
+        Number(prev.best_quiz_time_sec || 0),
+        isPassed,
+        Number(prev.attempts_count || 0),
+        nowIso
+      ];
+      sheet.getRange(rowIndex, 1, 1, 10).setValues([updatedRow]);
+      unitMap[unitNo] = {
+        unit_no: unitNo,
+        steps_completed: mergedSteps,
+        is_content_read: mergedRead,
+        best_quiz_score: bestScore,
+        best_quiz_time_sec: Number(prev.best_quiz_time_sec || 0),
+        is_passed: isPassed,
+        attempts_count: Number(prev.attempts_count || 0),
+        updated_at: nowIso
+      };
+    } else {
+      if (isContentRead && !newlyCompletedReadUnit) {
+        newlyCompletedReadUnit = unitNo;
+      }
+      sheet.appendRow([
+        recordId,
+        realId,
+        unitNo,
+        stepsCompleted,
+        isContentRead,
+        0,
+        0,
+        false,
+        0,
+        nowIso
+      ]);
+      unitMap[unitNo] = {
+        unit_no: unitNo,
+        steps_completed: stepsCompleted,
+        is_content_read: isContentRead,
+        best_quiz_score: 0,
+        best_quiz_time_sec: 0,
+        is_passed: false,
+        attempts_count: 0,
+        updated_at: nowIso
+      };
+    }
+  });
+
+  if (newlyCompletedReadUnit > 0) {
+    appendActivityLog_(
+      ss,
+      realId,
+      "READ_COMPLETE",
+      "U" + ("0" + newlyCompletedReadUnit).slice(-2),
       0,
       0,
-      false,
-      0,
-      nowIso
-    ]);
+      true
+    );
   }
 
-  const updatedUser = recalculateUserSummary_(ss, studentId);
+  const updatedUser = recalculateUserSummary_(ss, realId, unitMap, foundUser);
   return {
     ok: true,
     user: updatedUser,
-    unit_progress: getUserUnitProgressMap_(ss, studentId)
+    unit_progress: unitMap
   };
 }
 
 function handleSubmitUnitQuiz_(payload) {
   const studentId = String(payload.student_id || "").trim();
-  const unitNo = Number(payload.unit_no || 0);
+  const rawUnits = Array.isArray(payload.unit_nos) && payload.unit_nos.length
+    ? payload.unit_nos
+    : [payload.unit_no];
+  const unitNos = rawUnits
+    .map(function (n) { return Number(n || 0); })
+    .filter(function (n) { return n >= 1 && n <= CONFIG.TOTAL_UNITS; });
   const score = Math.max(0, Math.min(10, Number(payload.score || 0)));
   const timeSec = Math.max(1, Math.round(Number(payload.time_sec || 1)));
 
-  if (!studentId || unitNo < 1 || unitNo > CONFIG.TOTAL_UNITS) {
+  if (!studentId || !unitNos.length) {
     return { ok: false, error: "ข้อมูลการส่งแบบทดสอบไม่ถูกต้อง" };
   }
 
   const ss = getSpreadsheet_();
-  const sheet = ss.getSheetByName(CONFIG.SHEETS.UNIT_PROGRESS);
-  const recordId = studentId + "_U" + ("0" + unitNo).slice(-2);
+  const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
+  const foundUser = findUserRowByStudentId_(usersSheet, studentId);
+  if (!foundUser) {
+    return { ok: false, error: "ไม่พบบัญชีผู้เรียนในระบบ" };
+  }
+  const realId = String(foundUser.row[0]);
+  const loaded = loadStudentUnitProgressWithRows_(ss, realId);
+  const sheet = loaded.sheet;
+  const unitMap = loaded.map;
+  const rowIndexByUnit = loaded.rowIndexByUnit;
   const nowIso = new Date().toISOString();
-
-  const existing = findRecordRowById_(sheet, recordId, 10);
   const passedThisAttempt = score >= CONFIG.QUIZ_PASS_SCORE;
 
-  if (existing) {
-    const r = existing.row;
-    const prevBestScore = Number(r[5] || 0);
-    const prevBestTime = Number(r[6] || 0);
-    const attempts = Number(r[8] || 0) + 1;
+  unitNos.forEach(function (unitNo, idx) {
+    const unitTime = idx === 0 ? timeSec : 1;
+    const recordId = realId + "_U" + ("0" + unitNo).slice(-2);
+    const prev = unitMap[unitNo];
+    const rowIndex = rowIndexByUnit[unitNo];
 
-    let newBestScore = prevBestScore;
-    let newBestTime = prevBestTime;
+    if (prev && rowIndex) {
+      const prevBestScore = Number(prev.best_quiz_score || 0);
+      const prevBestTime = Number(prev.best_quiz_time_sec || 0);
+      const attempts = Number(prev.attempts_count || 0) + 1;
 
-    if (
-      prevBestTime === 0 ||
-      score > prevBestScore ||
-      (score === prevBestScore && timeSec < prevBestTime)
-    ) {
-      newBestScore = score;
-      newBestTime = timeSec;
+      let newBestScore = prevBestScore;
+      let newBestTime = prevBestTime;
+
+      if (
+        attempts === 1 ||
+        score > prevBestScore ||
+        (score === prevBestScore && (prevBestTime === 0 || unitTime < prevBestTime))
+      ) {
+        newBestScore = score;
+        newBestTime = unitTime;
+      }
+
+      const isPassed = newBestScore >= CONFIG.QUIZ_PASS_SCORE;
+      const mergedSteps = Math.max(Number(prev.steps_completed || 0), 1);
+      const updatedRow = [
+        recordId,
+        realId,
+        unitNo,
+        mergedSteps,
+        true,
+        newBestScore,
+        newBestTime,
+        isPassed,
+        attempts,
+        nowIso
+      ];
+      sheet.getRange(rowIndex, 1, 1, 10).setValues([updatedRow]);
+      unitMap[unitNo] = {
+        unit_no: unitNo,
+        steps_completed: mergedSteps,
+        is_content_read: true,
+        best_quiz_score: newBestScore,
+        best_quiz_time_sec: newBestTime,
+        is_passed: isPassed,
+        attempts_count: attempts,
+        updated_at: nowIso
+      };
+    } else {
+      sheet.appendRow([
+        recordId,
+        realId,
+        unitNo,
+        1,
+        true,
+        score,
+        unitTime,
+        passedThisAttempt,
+        1,
+        nowIso
+      ]);
+      unitMap[unitNo] = {
+        unit_no: unitNo,
+        steps_completed: 1,
+        is_content_read: true,
+        best_quiz_score: score,
+        best_quiz_time_sec: unitTime,
+        is_passed: passedThisAttempt,
+        attempts_count: 1,
+        updated_at: nowIso
+      };
     }
-
-    const isPassed = newBestScore >= CONFIG.QUIZ_PASS_SCORE;
-    const updatedRow = [
-      recordId,
-      studentId,
-      unitNo,
-      Math.max(Number(r[3] || 0), 1),
-      true,
-      newBestScore,
-      newBestTime,
-      isPassed,
-      attempts,
-      nowIso
-    ];
-    sheet.getRange(existing.rowIndex, 1, 1, 10).setValues([updatedRow]);
-  } else {
-    sheet.appendRow([
-      recordId,
-      studentId,
-      unitNo,
-      1,
-      true,
-      score,
-      timeSec,
-      passedThisAttempt,
-      1,
-      nowIso
-    ]);
-  }
+  });
 
   appendActivityLog_(
     ss,
-    studentId,
+    realId,
     "QUIZ_SUBMIT",
-    "U" + ("0" + unitNo).slice(-2),
+    "U" + ("0" + unitNos[0]).slice(-2),
     score,
     timeSec,
     passedThisAttempt
   );
 
-  const updatedUser = recalculateUserSummary_(ss, studentId);
+  const updatedUser = recalculateUserSummary_(ss, realId, unitMap, foundUser);
   return {
     ok: true,
     passed_attempt: passedThisAttempt,
     user: updatedUser,
-    unit_progress: getUserUnitProgressMap_(ss, studentId)
+    unit_progress: unitMap
   };
 }
 
@@ -824,9 +981,9 @@ function handleSubmitMiniGame_(payload) {
     let bestTime = prevTime;
 
     if (
-      prevTime === 0 ||
+      playCount === 1 ||
       score > prevScore ||
-      (score === prevScore && timeSec < prevTime)
+      (score === prevScore && (prevTime === 0 || timeSec < prevTime))
     ) {
       bestScore = score;
       bestTime = timeSec;
@@ -866,12 +1023,12 @@ function handleClaimCertificate_(payload) {
   return { ok: true, user: updatedUser };
 }
 
-function recalculateUserSummary_(ss, studentId) {
+function recalculateUserSummary_(ss, studentId, preloadedUnitMap, preloadedFoundUser) {
   const usersSheet = ss.getSheetByName(CONFIG.SHEETS.USERS);
-  const found = findUserRowByStudentId_(usersSheet, studentId);
+  const found = preloadedFoundUser || findUserRowByStudentId_(usersSheet, studentId);
   if (!found) return null;
 
-  const unitMap = getUserUnitProgressMap_(ss, found.row[0]);
+  const unitMap = preloadedUnitMap || getUserUnitProgressMap_(ss, found.row[0]);
   const gameMap = getUserMiniGameMap_(ss, found.row[0]);
 
   let passedCount = 0;
@@ -937,7 +1094,7 @@ function handleGetLeaderboard_(payload) {
   const userMap = {};
 
   if (userLastRow >= 2) {
-    const userRows = usersSheet.getRange(2, 1, userLastRow - 1, 16).getValues();
+    const userRows = usersSheet.getRange(2, 1, userLastRow - 1, 5).getValues();
     userRows.forEach(function (r) {
       const sId = String(r[0] || "").trim();
       if (!sId) return;
@@ -945,7 +1102,7 @@ function handleGetLeaderboard_(payload) {
         student_id: sId,
         full_name: String(r[3] || ""),
         avatar_url: String(r[4] || ""),
-        classroom: String(r[5] || "ปวช.2/1")
+        classroom: "ปวช.1"
       };
     });
   }
@@ -1135,8 +1292,8 @@ function setupAdminAccount(username, plainPassword, displayName) {
 
   const salt = generateSalt_();
   const passHash = hashPassword_(pass, salt);
-  const existingSecret = props.getProperty("ADMIN_TOKEN_SECRET");
-  const tokenSecret = existingSecret || (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  // หมุนเวียน token secret เสมอเมื่อตั้งค่าบัญชีแอดมินใหม่ เพื่อตัดเซสชันเก่าทันที
+  const tokenSecret = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
   const isDefault = user.toLowerCase() === CONFIG.DEFAULT_ADMIN_USERNAME && pass === CONFIG.DEFAULT_ADMIN_PASSWORD;
 
   props.setProperties({
@@ -1229,6 +1386,9 @@ function verifyAdminToken_(token) {
   }
 
   const secret = props.getProperty("ADMIN_TOKEN_SECRET") || "";
+  if (!secret) {
+    return { ok: false, unauthorized: true, error: "ระบบยืนยันตัวตนผู้ดูแลระบบยังไม่พร้อมใช้งาน" };
+  }
   const expectedBytes = Utilities.computeHmacSha256Signature(
     parts[0],
     secret,
@@ -1269,8 +1429,16 @@ function verifyAdminToken_(token) {
 
 function handleAdminLogin_(payload) {
   const props = ensureAdminAccountInitialized_();
+  const username = String(payload.username || "").trim();
+  const password = String(payload.password || "");
+  if (!username || !password) {
+    return { ok: false, error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่านผู้ดูแลระบบ" };
+  }
+
+  // แยกตัวนับการล็อกตามชื่อผู้ใช้ ป้องกันนักเรียนพิมพ์ชื่อผิดแล้วล็อกบัญชีผู้สอนจริง
   const cache = CacheService.getScriptCache();
-  const rateKey = "admin_login_fail_count";
+  const safeUserKey = username.toLowerCase().replace(/[^a-z0-9_.-]/g, "_").slice(0, 48);
+  const rateKey = "admin_login_fail_" + safeUserKey;
   const failCount = Number(cache.get(rateKey) || 0);
 
   if (failCount >= Number(CONFIG.ADMIN_MAX_LOGIN_ATTEMPTS || 5)) {
@@ -1278,12 +1446,6 @@ function handleAdminLogin_(payload) {
       ok: false,
       error: "กรอกรหัสผ่านผู้ดูแลระบบผิดเกินกำหนด กรุณารอสักครู่ (ประมาณ 10 นาที) แล้วลองใหม่"
     };
-  }
-
-  const username = String(payload.username || "").trim();
-  const password = String(payload.password || "");
-  if (!username || !password) {
-    return { ok: false, error: "กรุณากรอกชื่อผู้ใช้และรหัสผ่านผู้ดูแลระบบ" };
   }
 
   const storedUser = String(props.getProperty("ADMIN_USERNAME") || "").trim();
@@ -1442,24 +1604,31 @@ function handleAdminGetOverview_(payload) {
 
       if (!progressByStudent[sid]) progressByStudent[sid] = {};
       progressByStudent[sid][unitNo] = rec;
-
-      // สะสมสถิติรายหน่วยเฉพาะผู้เรียนที่ยังมีบัญชีอยู่ในชีท Users
-      if (nameByStudent[sid] !== undefined) {
-        const st = unitStatsMap[unitNo];
-        if (rec.is_content_read || rec.is_passed) st.read_count += 1;
-        if (rec.attempts_count > 0) {
-          st.attempted_count += 1;
-          st.score_sum += rec.best_quiz_score;
-          st.attempts_sum += rec.attempts_count;
-          if (rec.best_quiz_time_sec > 0) {
-            st.time_sum += rec.best_quiz_time_sec;
-            st.time_count += 1;
-          }
-        }
-        if (rec.is_passed) st.passed_count += 1;
-      }
     }
   }
+
+  // สะสมสถิติรายหน่วยจากชุดข้อมูลที่ตัดแถวซ้ำแล้ว (เฉพาะผู้เรียนที่ยังมีบัญชีอยู่ในชีท Users)
+  Object.keys(progressByStudent).forEach(function (sid) {
+    if (nameByStudent[sid] === undefined) return;
+    const uObj = progressByStudent[sid];
+    Object.keys(uObj).forEach(function (uKey) {
+      const uNo = Number(uKey);
+      const rec = uObj[uKey];
+      const st = unitStatsMap[uNo];
+      if (!st || !rec) return;
+      if (rec.is_content_read || rec.is_passed) st.read_count += 1;
+      if (rec.attempts_count > 0) {
+        st.attempted_count += 1;
+        st.score_sum += rec.best_quiz_score;
+        st.attempts_sum += rec.attempts_count;
+        if (rec.best_quiz_time_sec > 0) {
+          st.time_sum += rec.best_quiz_time_sec;
+          st.time_count += 1;
+        }
+      }
+      if (rec.is_passed) st.passed_count += 1;
+    });
+  });
 
   // 3. Bulk read latest 400 rows of Activity_Logs
   const lastActiveByStudent = {};
@@ -1475,7 +1644,9 @@ function handleAdminGetOverview_(payload) {
       const ts = String(r[1] || "");
       const sid = String(r[2] || "").trim();
       const sidLower = sid.toLowerCase();
-      if (sid && !lastActiveByStudent[sidLower] && ts) {
+      const actType = String(r[3] || "").trim().toUpperCase();
+      // ไม่นับการจัดการของแอดมินเป็นกิจกรรมเข้าเรียนของนักเรียน
+      if (sid && !lastActiveByStudent[sidLower] && ts && actType.indexOf("ADMIN_") !== 0) {
         lastActiveByStudent[sidLower] = ts;
       }
       if (recentLogs.length < 100) {
@@ -1484,7 +1655,7 @@ function handleAdminGetOverview_(payload) {
           timestamp: ts,
           student_id: sid,
           full_name: nameByStudent[sidLower] || (sid.indexOf("ADMIN:") === 0 ? auth.admin.display_name : ""),
-          action_type: String(r[3] || ""),
+          action_type: actType,
           target_id: String(r[4] || ""),
           score: Number(r[5] || 0),
           time_sec: Number(r[6] || 0),
@@ -1505,7 +1676,17 @@ function handleAdminGetOverview_(payload) {
   const students = studentsList.map(function (st) {
     const key = st.student_id.toLowerCase();
     const units = progressByStudent[key] || {};
-    const lastActive = lastActiveByStudent[key] || st.updated_at || st.created_at || "";
+    let maxUnitUpdatedAt = "";
+    let maxUnitUpdatedMs = 0;
+    Object.keys(units).forEach(function (uNo) {
+      const ts = units[uNo] && units[uNo].updated_at;
+      const ms = ts ? Date.parse(ts) : NaN;
+      if (!isNaN(ms) && ms > maxUnitUpdatedMs) {
+        maxUnitUpdatedMs = ms;
+        maxUnitUpdatedAt = ts;
+      }
+    });
+    const lastActive = lastActiveByStudent[key] || maxUnitUpdatedAt || st.created_at || "";
 
     let maxAttemptsUnit = 0;
     let maxAttemptsCount = 0;
@@ -1584,7 +1765,9 @@ function handleAdminGetStudentLogs_(payload) {
   const lastRow = logsSheet ? logsSheet.getLastRow() : 0;
   const logs = [];
   if (lastRow >= 2) {
-    const rows = logsSheet.getRange(2, 1, lastRow - 1, 8).getValues();
+    const maxScan = 2000;
+    const startRow = Math.max(2, lastRow - maxScan + 1);
+    const rows = logsSheet.getRange(startRow, 1, lastRow - startRow + 1, 8).getValues();
     const target = studentId.toLowerCase();
     for (let i = rows.length - 1; i >= 0 && logs.length < limit; i--) {
       if (String(rows[i][2] || "").trim().toLowerCase() === target) {
@@ -1639,8 +1822,14 @@ function handleAdminGetActivityLogs_(payload) {
       const act = String(r[3] || "").trim().toUpperCase();
       const fullName = nameMap[sidLower] || (sid.indexOf("ADMIN:") === 0 ? auth.admin.display_name : "");
 
+      const targetText = String(r[4] || "");
       if (actionFilter !== "ALL" && act !== actionFilter) continue;
-      if (query && sidLower.indexOf(query) === -1 && fullName.toLowerCase().indexOf(query) === -1) {
+      if (
+        query &&
+        sidLower.indexOf(query) === -1 &&
+        fullName.toLowerCase().indexOf(query) === -1 &&
+        targetText.toLowerCase().indexOf(query) === -1
+      ) {
         continue;
       }
 
@@ -1770,6 +1959,19 @@ function handleAdminResetStudentProgress_(payload) {
       const uNo = Number(rows[i][2] || 0);
       if (resetAll || targetUnits.indexOf(uNo) !== -1) {
         progressSheet.deleteRow(i + 2);
+      }
+    }
+  }
+
+  if (resetAll) {
+    const gamesSheet = ss.getSheetByName(CONFIG.SHEETS.MINIGAME_RECORDS);
+    const gLastRow = gamesSheet ? gamesSheet.getLastRow() : 0;
+    if (gLastRow >= 2) {
+      const gRows = gamesSheet.getRange(2, 1, gLastRow - 1, 2).getValues();
+      for (let i = gRows.length - 1; i >= 0; i--) {
+        if (String(gRows[i][1] || "").trim().toLowerCase() === targetLower) {
+          gamesSheet.deleteRow(i + 2);
+        }
       }
     }
   }

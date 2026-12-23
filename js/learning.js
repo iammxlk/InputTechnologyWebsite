@@ -89,20 +89,28 @@
   // ออกจากแบบทดสอบที่ยังทำไม่จบ (สลับหน้า ออกจากระบบ): คีย์ลัดและตัวจับเวลาต้องหยุดทั้งหมด
   function abandonActiveQuiz() {
     if (currentMode !== "quiz" && currentMode !== "quiz-countdown") return;
-    stopQuizTimer();
+    stopQuizTimer(false);
     quizState = null;
     currentMode = "directory";
   }
 
   function resetForLogout() {
-    stopQuizTimer();
+    stopQuizTimer(false);
+    setReaderChrome(false);
     quizState = null;
     currentMode = "directory";
+    activeUnitNo = 1;
+    moduleFilter = "all";
+    currentStepIdx = 0;
+    maxStepReachedInSession = 0;
+    stepSaveSeq += 1;
   }
 
-  function stopQuizTimer() {
+  function stopQuizTimer(keepFocus = false) {
     stopCountdownTimer();
-    setQuizFocusMode(false);
+    if (!keepFocus) {
+      setQuizFocusMode(false);
+    }
     if (quizTimerId) {
       clearInterval(quizTimerId);
       quizTimerId = null;
@@ -115,7 +123,7 @@
   }
 
   function startQuizTimer() {
-    stopQuizTimer();
+    stopQuizTimer(true);
     if (!quizState) return;
     quizState.questionStartedAtMs = Date.now();
     quizTimerId = setInterval(() => {
@@ -172,10 +180,43 @@
      ========================================================================== */
 
   let stepSaveSeq = 0;
+  let ean13LoadPromise = null;
+
+  function ensureEan13Assets() {
+    if (window.Ean13GuideEngine) return Promise.resolve(window.Ean13GuideEngine);
+    if (ean13LoadPromise) return ean13LoadPromise;
+    ean13LoadPromise = new Promise((resolve) => {
+      if (!document.querySelector('link[data-lazy-asset="ean13-css"]')) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "css/ean13.css?v=6.5";
+        link.setAttribute("data-lazy-asset", "ean13-css");
+        document.head.appendChild(link);
+      }
+      const existingScript = document.querySelector('script[data-lazy-asset="ean13-js"]');
+      if (existingScript) {
+        existingScript.addEventListener("load", () => resolve(window.Ean13GuideEngine || null), { once: true });
+        existingScript.addEventListener("error", () => resolve(null), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "js/ean13-guide.js?v=6.5";
+      script.async = true;
+      script.setAttribute("data-lazy-asset", "ean13-js");
+      script.onload = () => resolve(window.Ean13GuideEngine || null);
+      script.onerror = () => {
+        ean13LoadPromise = null;
+        resolve(null);
+      };
+      document.head.appendChild(script);
+    });
+    return ean13LoadPromise;
+  }
 
   async function syncStepProgress(unitNo, stepsCompleted, isContentRead) {
     const user = window.AuthManager?.getCurrentUser();
-    if (!user) return;
+    if (!user || !user.student_id) return;
+    const ownerId = user.student_id;
 
     const syncNos = window.AppUtils?.getUnitSyncNos
       ? window.AppUtils.getUnitSyncNos(unitNo)
@@ -205,23 +246,22 @@
           }
         }
       });
+      window.AuthManager.persistUnitMapOnly?.();
     }
 
     const saveSeq = ++stepSaveSeq;
     try {
-      let lastRes = null;
-      for (const n of syncNos) {
-        const res = await window.BackendAPI.saveStepProgress({
-          student_id: user.student_id,
-          unit_no: n,
-          steps_completed: stepsCompleted,
-          is_content_read: Boolean(isContentRead)
-        });
-        if (saveSeq !== stepSaveSeq) return;
-        if (res && res.ok) lastRes = res;
-      }
-      if (lastRes && lastRes.ok) {
-        window.AuthManager.updateSessionData(lastRes.user, lastRes.unit_progress, { silent: true });
+      const res = await window.BackendAPI.saveStepProgress({
+        student_id: ownerId,
+        unit_no: syncNos[0],
+        unit_nos: syncNos,
+        steps_completed: stepsCompleted,
+        is_content_read: Boolean(isContentRead)
+      });
+      if (saveSeq !== stepSaveSeq) return;
+      if (window.AuthManager?.getCurrentUser()?.student_id !== ownerId) return;
+      if (res && res.ok) {
+        window.AuthManager.updateSessionData(res.user, res.unit_progress, { silent: true });
       }
     } catch (err) {
       // เงียบไว้หากเครือข่ายสะดุดชั่วคราว เพื่อไม่ขัดจังหวะการอ่าน
@@ -233,8 +273,9 @@
      ========================================================================== */
 
   function openDirectory(options = {}) {
-    stopQuizTimer();
+    stopQuizTimer(false);
     currentMode = "directory";
+    maxStepReachedInSession = 0;
     if (options.unitNo) {
       activeUnitNo = canonicalUnit(options.unitNo);
     }
@@ -274,21 +315,17 @@
 
     const currentUnit = getUnitMeta(activeUnitNo);
     const currentMod = CFG.MODULES_SYLLABUS.find((m) => m.id === currentUnit.moduleId);
-    const currentProg = unitMap[currentUnit.no] || {};
-    const isLocked = Boolean(window.AppUtils?.isUnitLocked?.(currentUnit.no));
-    const isPassed = Boolean(currentProg.is_passed);
-    const isContentRead = Boolean(currentProg.is_content_read || isPassed);
+    const st = window.AppUtils.getUnitState(currentUnit.no, unitMap);
+    const isLocked = st.locked;
+    const isPassed = st.passed;
+    const isContentRead = st.isRead;
     const isAvailable = hasUnitCurriculum(currentUnit.no) && !isLocked;
-    const unitData = getUnitCurriculum(currentUnit.no);
-    const totalSteps = unitData ? unitData.steps.length : 5;
-    const stepsDone = Math.min(
-      totalSteps,
-      isContentRead ? totalSteps : Number(currentProg.steps_completed || 0)
-    );
+    const totalSteps = st.totalSteps;
+    const stepsDone = st.stepsDone;
+    const unlockLabel = window.AppUtils?.getUnitUnlockLabel?.(currentUnit) || "";
 
     // 1. Selected Unit Banner
     const icon = window.AppUtils.icon;
-    const st = window.AppUtils.getUnitState(currentUnit.no, unitMap);
     const bannerEl = document.getElementById("lessons-selected-unit-banner");
     if (bannerEl) {
       bannerEl.innerHTML = `
@@ -308,7 +345,7 @@
           <div class="btn-row">
             ${
               isLocked
-                ? `<button type="button" class="btn-secondary" disabled>${icon("lock")}<span>ยังไม่เปิดให้เรียน (อยู่ระหว่างปรับปรุงเนื้อหา)</span></button>`
+                ? `<button type="button" class="btn-secondary" disabled>${icon("lock")}<span>${esc(unlockLabel ? `ยังไม่เปิดให้เรียน (${unlockLabel})` : "ยังไม่เปิดให้เรียน (อยู่ระหว่างปรับปรุงเนื้อหา)")}</span></button>`
                 : isAvailable
                 ? `
                   ${
@@ -359,8 +396,11 @@
     const dispNo = unitDisplay(targetNo);
 
     if (window.AppUtils?.isUnitLocked?.(targetNo)) {
+      const unlockLabel = window.AppUtils?.getUnitUnlockLabel?.(targetNo) || "";
       window.AppUtils?.showToast(
-        `หน่วยที่ ${dispNo} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
+        unlockLabel
+          ? `หน่วยที่ ${dispNo} ยังล็อกอยู่ (${unlockLabel})`
+          : `หน่วยที่ ${dispNo} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
         "warn"
       );
       window.SoundEngine?.playError?.();
@@ -378,12 +418,12 @@
       return;
     }
 
-    stopQuizTimer();
+    stopQuizTimer(false);
     const unitData = getUnitCurriculum(targetNo);
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const prog = unitMap[targetNo] || {};
+    const st = window.AppUtils.getUnitState(targetNo, unitMap);
     const totalSteps = unitData.steps.length;
-    const isContentRead = Boolean(prog.is_content_read || prog.is_passed);
+    const isContentRead = st.isRead;
 
     if (startSubMode === "quiz") {
       if (!isContentRead) {
@@ -407,7 +447,7 @@
     if (isContentRead) {
       maxStepReachedInSession = totalSteps - 1;
     } else {
-      const savedSteps = Math.max(0, Number(prog.steps_completed || 0));
+      const savedSteps = Math.max(0, Number(st.stepsDone || 0));
       maxStepReachedInSession = Math.max(0, Math.min(totalSteps - 1, savedSteps > 0 ? savedSteps - 1 : 0));
       // ยังอ่านไม่ครบ: เปิดต่อที่สเต็ปล่าสุดที่เคยเปิดไว้ ตรงกับป้ายปุ่ม "เรียนต่อสเต็ปที่ N"
       currentStepIdx = maxStepReachedInSession;
@@ -421,12 +461,13 @@
   }
 
   function goToStep(stepIdx, isAdvancing = false) {
+    if (currentMode !== "reader") return;
     const unitData = getUnitCurriculum(activeUnitNo);
     if (!unitData) return;
 
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const prog = unitMap[activeUnitNo] || {};
-    const isContentRead = Boolean(prog.is_content_read || prog.is_passed);
+    const st = window.AppUtils.getUnitState(activeUnitNo, unitMap);
+    const isContentRead = st.isRead;
 
     const prevIdx = currentStepIdx;
     const totalSteps = unitData.steps.length;
@@ -471,15 +512,16 @@
         `${p1}<strong class="lesson-subheading"><span class="lesson-subheading-tag">${tag}</span>${title}</strong>`
     );
 
-    // 1.05 บรรทัดที่เป็นหัวข้อย่อยตัวหนาทั้งบรรทัด เช่น "**หัวข้อย่อย**" แสดงเป็นหัวข้อแยกสัดส่วนชัดเจน
+    // 1.05 บรรทัดที่เป็นหัวข้อย่อยตัวหนาทั้งบรรทัดเท่านั้น เช่น "**หัวข้อย่อย**" (ไม่กระทบตัวหนาต้นประโยค)
     safe = safe.replace(
-      /(?:^|\n)\*\*([^\n*]+)\*\*\n?/g,
-      (m, title) => `<strong class="lesson-subheading">${title}</strong>`
+      /(?:^|\n)[ \t]*\*\*([^\n*]+)\*\*[ \t]*(?=\n|$)/g,
+      (m, title) => `\n<strong class="lesson-subheading">${title}</strong>`
     );
+    safe = safe.replace(/\n?(<strong class="lesson-subheading">[\s\S]*?<\/strong>)\n?/g, "$1");
 
     // 1.1 ป้ายสั้นต้นบรรทัด เช่น "สาเหตุ: ..." หรือ "วิธีแก้: ..." แสดงเป็นตัวหนาแทนเครื่องหมายทวิภาค
     safe = safe.replace(
-      /(^|\n)([^\n:&<]{2,40}):(?=\s|$)/g,
+      /(^|\n)([^\n:&<*]{2,40}):(?=\s|$)/g,
       (m, p1, label) => `${p1}<strong class="lesson-inline-label">${label}</strong>`
     );
 
@@ -578,7 +620,7 @@
       return `
         <figure class="lesson-figure-wrap">
           <div class="lesson-figure-img-box">
-            <img src="${esc(block.src)}" alt="${esc(block.alt || block.caption || '')}" class="lesson-figure-img" loading="lazy" />
+            <img src="${esc(block.src)}" alt="${esc(block.alt || block.caption || '')}" class="lesson-figure-img" loading="lazy" decoding="async" />
           </div>
           ${
             block.caption
@@ -627,7 +669,17 @@
     }
 
     if (block.type === "ean13-guide") {
-      return window.Ean13GuideEngine ? window.Ean13GuideEngine.renderRootHtml() : "";
+      if (window.Ean13GuideEngine) {
+        return window.Ean13GuideEngine.renderRootHtml();
+      }
+      ensureEan13Assets().then((engine) => {
+        if (!engine) return;
+        const placeholder = document.getElementById("ean13-guide-root");
+        if (placeholder && placeholder.dataset.ean13Lazy === "1") {
+          engine.updateDom(true);
+        }
+      });
+      return `<div class="surface-card" id="ean13-guide-root" data-ean13-lazy="1"><p class="text-muted">กำลังโหลดเครื่องมือจำลอง EAN-13...</p></div>`;
     }
 
     return "";
@@ -640,9 +692,9 @@
     const mod = CFG.MODULES_SYLLABUS.find((m) => m.id === meta.moduleId);
     const unitData = getUnitCurriculum(activeUnitNo);
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const prog = unitMap[activeUnitNo] || {};
-    const isPassed = Boolean(prog.is_passed);
-    const isContentRead = Boolean(prog.is_content_read || isPassed);
+    const st = window.AppUtils.getUnitState(activeUnitNo, unitMap);
+    const isPassed = st.passed;
+    const isContentRead = st.isRead;
     const totalSteps = unitData ? unitData.steps.length : 5;
     const isReader = activeTab === "reader";
 
@@ -658,7 +710,7 @@
             ${isPassed ? icon("check") : ""}
             ${
               isPassed
-                ? `เรียนจบ (${prog.best_quiz_score}/10)`
+                ? `เรียนจบ (${st.bestScore}/10)`
                 : isContentRead
                 ? "เรียนครบแล้ว พร้อมทำแบบทดสอบ"
                 : `กำลังเรียน (${currentStepIdx + 1}/${totalSteps} สเต็ป)`
@@ -716,9 +768,9 @@
     const isFirstStep = currentStepIdx === 0;
     const isLastStep = currentStepIdx === totalSteps - 1;
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const prog = unitMap[activeUnitNo] || {};
-    const isPassed = Boolean(prog.is_passed);
-    const isContentRead = Boolean(prog.is_content_read || isPassed);
+    const st = window.AppUtils.getUnitState(activeUnitNo, unitMap);
+    const isPassed = st.passed;
+    const isContentRead = st.isRead;
     const tag = splitStepTag(stepObj.tag);
     const bookmarked = window.Bookmarks ? window.Bookmarks.has(activeUnitNo) : false;
 
@@ -947,8 +999,11 @@
     const targetNo = canonicalUnit(unitNo || activeUnitNo);
     const dispNo = unitDisplay(targetNo);
     if (window.AppUtils?.isUnitLocked?.(targetNo)) {
+      const unlockLabel = window.AppUtils?.getUnitUnlockLabel?.(targetNo) || "";
       window.AppUtils?.showToast(
-        `หน่วยที่ ${dispNo} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
+        unlockLabel
+          ? `หน่วยที่ ${dispNo} ยังล็อกอยู่ (${unlockLabel})`
+          : `หน่วยที่ ${dispNo} ยังล็อกอยู่ อยู่ระหว่างปรับปรุงเนื้อหา`,
         "warn"
       );
       window.SoundEngine?.playError?.();
@@ -956,17 +1011,18 @@
     }
     if (!hasUnitCurriculum(targetNo)) return;
 
+    const sameActiveReader = currentMode === "reader" && targetNo === activeUnitNo;
     activeUnitNo = targetNo;
     const unitData = getUnitCurriculum(targetNo);
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const prog = unitMap[targetNo] || {};
+    const st = window.AppUtils.getUnitState(targetNo, unitMap);
     const totalSteps = unitData ? unitData.steps.length : 5;
 
     // Check if user has completed content:
     const isCompleted = Boolean(
-      prog.is_content_read ||
-      prog.is_passed ||
-      (targetNo === activeUnitNo && maxStepReachedInSession >= totalSteps - 1)
+      st.isRead ||
+      st.passed ||
+      (sameActiveReader && maxStepReachedInSession >= totalSteps - 1)
     );
 
     if (!isCompleted) {
@@ -978,7 +1034,7 @@
       return;
     }
 
-    stopQuizTimer();
+    stopQuizTimer(false);
 
     currentMode = "quiz-countdown";
     countdownSecondsLeft = 5;
@@ -1128,7 +1184,7 @@
     if (!qObj) return;
 
     // หยุดเวลาชั่วคราวเพื่อให้ผู้เรียนอ่านคำอธิบายเฉลยได้เต็มที่โดยไม่เสียเปรียบเวลา
-    stopQuizTimer();
+    stopQuizTimer(true);
     const minExpectedMs = (qIdx + 1) * 1000;
     if (quizState.accumulatedMs < minExpectedMs) {
       quizState.accumulatedMs = minExpectedMs;
@@ -1337,7 +1393,7 @@
 
   async function finishAndSaveUnitQuiz() {
     if (!quizState) return;
-    stopQuizTimer();
+    stopQuizTimer(false);
 
     const finalTimeSec = Math.max(1, getQuizElapsedSeconds());
     quizState.finalTimeSec = finalTimeSec;
@@ -1348,27 +1404,16 @@
     renderQuizResultWorkspace();
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    let user = window.AuthManager?.getCurrentUser();
-    if (!user || !user.student_id) {
-      try {
-        const raw = localStorage.getItem(window.APP_CONFIG?.STORAGE_KEYS?.SESSION_USER || "cdti_session_user");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.student_id) {
-            user = parsed;
-          }
-        }
-      } catch (e) {}
-    }
-
+    const user = window.AuthManager?.getCurrentUser();
     if (!user || !user.student_id) {
       quizState.isSubmitting = false;
       quizState.saveError = "ไม่พบข้อมูลผู้เรียนในระบบ กรุณาเข้าสู่ระบบก่อนบันทึกคะแนน";
       renderQuizResultWorkspace();
-      window.AppUtils?.showToast?.("กรุณาเข้าสู่ระบบก่อนบันทึกคะแนน", "warning");
+      window.AppUtils?.showToast?.("กรุณาเข้าสู่ระบบก่อนบันทึกคะแนน", "warn");
       return;
     }
 
+    const ownerId = user.student_id;
     const attempt = quizState;
     const dispNo = unitDisplay(attempt.unitNo);
     const syncNos = window.AppUtils?.getUnitSyncNos
@@ -1377,23 +1422,22 @@
     const isStale = () => quizState !== attempt || currentMode !== "result";
     window.MotionEngine?.startTopLoader();
     try {
-      let res = null;
-      for (let idx = 0; idx < syncNos.length; idx++) {
-        const uNo = syncNos[idx];
-        const r = await window.BackendAPI.submitUnitQuiz({
-          student_id: user.student_id,
-          unit_no: uNo,
-          score: attempt.score,
-          time_sec: idx === 0 ? finalTimeSec : 1
-        });
-        if (!r || !r.ok) {
-          throw new Error((r && r.error) || "บันทึกผลคะแนนไม่สำเร็จ");
-        }
-        res = r;
+      const res = await window.BackendAPI.submitUnitQuiz({
+        student_id: ownerId,
+        unit_no: syncNos[0],
+        unit_nos: syncNos,
+        score: attempt.score,
+        time_sec: finalTimeSec
+      });
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || "บันทึกผลคะแนนไม่สำเร็จ");
       }
 
       attempt.isSubmitting = false;
       attempt.savedResult = res;
+      if (window.AuthManager?.getCurrentUser()?.student_id !== ownerId) {
+        return;
+      }
       if (isStale()) {
         // ผู้เรียนเปิดหน้าอื่นหรือเริ่มสอบรอบใหม่ไปแล้ว: เก็บผลเงียบ ๆ ไม่วาดทับ
         if (res.user) {
@@ -1423,6 +1467,9 @@
       );
     } catch (err) {
       attempt.isSubmitting = false;
+      if (window.AuthManager?.getCurrentUser()?.student_id !== ownerId) {
+        return;
+      }
       if (isStale()) {
         window.AppUtils.showToast(`บันทึกคะแนนหน่วยที่ ${dispNo} ไม่สำเร็จ กรุณาทำแบบทดสอบอีกครั้ง`, "error");
         return;
@@ -1453,9 +1500,9 @@
     const timeFormatted = window.AppUtils.formatDuration(quizState.finalTimeSec);
 
     const unitMap = window.AuthManager?.getUnitProgressMap() || {};
-    const unitRecord = unitMap[quizState.unitNo] || {};
-    const bestScore = Number(unitRecord.best_quiz_score || score);
-    const bestTime = Number(unitRecord.best_quiz_time_sec || quizState.finalTimeSec);
+    const st = window.AppUtils.getUnitState(quizState.unitNo, unitMap);
+    const bestScore = Math.max(Number(st.bestScore || 0), score);
+    const bestTime = Number(st.bestTime || quizState.finalTimeSec);
 
     const nextMeta = window.AppUtils?.getNextUnitMeta
       ? window.AppUtils.getNextUnitMeta(quizState.unitNo)
@@ -1521,9 +1568,10 @@
         <div class="quiz-result-head">
           <span class="mascot-plate" aria-hidden="true">
             <img
-              src="images/mascot/${passedAttempt ? "star-9-congrats.png" : "mascot-study.png"}"
+              src="images/mascot/${passedAttempt ? "star-9-congrats.webp" : "mascot-study.webp"}"
               alt=""
               class="mascot-sticker"
+              decoding="async"
             />
           </span>
           <div>
@@ -1642,11 +1690,14 @@
         const bannerEl = document.getElementById("lessons-selected-unit-banner");
         if (bannerEl) {
           bannerEl.style.transition = "transform 0.16s ease, opacity 0.16s ease";
-          bannerEl.style.transform = "scale(0.97)";
-          bannerEl.style.opacity = "0.7";
+          bannerEl.style.transform = "scale(0.985)";
+          bannerEl.style.opacity = "0.75";
           setTimeout(() => {
-            bannerEl.style.transform = "scale(1)";
-            bannerEl.style.opacity = "1";
+            bannerEl.style.transform = "";
+            bannerEl.style.opacity = "";
+            setTimeout(() => {
+              bannerEl.style.transition = "";
+            }, 180);
           }, 80);
         }
         return;
@@ -1678,14 +1729,15 @@
         e.preventDefault();
         const codeEl = copyBtn.closest(".lesson-code-box")?.querySelector("code");
         const labelEl = copyBtn.querySelector("[data-copy-label]");
-        const done = () => {
-          if (labelEl) {
-            labelEl.textContent = "คัดลอกแล้ว";
-            setTimeout(() => (labelEl.textContent = "คัดลอก"), 1600);
-          }
-        };
-        if (codeEl && navigator.clipboard?.writeText) {
-          navigator.clipboard.writeText(codeEl.textContent || "").then(done, () => {});
+        if (codeEl) {
+          window.AppUtils.copyText(codeEl.textContent || "").then((ok) => {
+            if (ok && labelEl) {
+              labelEl.textContent = "คัดลอกแล้ว";
+              setTimeout(() => {
+                if (labelEl.isConnected) labelEl.textContent = "คัดลอก";
+              }, 1600);
+            }
+          });
         }
         return;
       }
@@ -1767,6 +1819,7 @@
       // Quiz Countdown Controls (Skip to start or Cancel back)
       if (e.target.closest("#btn-skip-countdown")) {
         e.preventDefault();
+        if (currentMode !== "quiz-countdown" || !quizState) return;
         stopCountdownTimer();
         window.SoundEngine?.playCountdownGo();
         currentMode = "quiz";
@@ -1890,6 +1943,7 @@
 
       if (e.target.closest("#btn-retry-save-quiz")) {
         e.preventDefault();
+        if (!quizState || quizState.isSubmitting) return;
         finishAndSaveUnitQuiz();
       }
     });
@@ -1948,13 +2002,18 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", bindLearningEvents);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindLearningEvents);
+  } else {
+    bindLearningEvents();
+  }
 
   window.LearningEngine = {
     hasUnitCurriculum,
     openDirectory,
     openUnit,
     startUnitQuiz,
+    closeTocDrawer,
     stopActiveTimer: stopQuizTimer,
     abandonActiveQuiz,
     resetForLogout,

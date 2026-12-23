@@ -352,11 +352,15 @@ const IN_PAGE_FLOW = String.raw`
 
     // Mobile 390x844 Light & Dark
     await page.setViewport(390, 844, true);
+    let mobileFailed = false;
     for (const theme of ["light", "dark"]) {
       await page.eval(`window.ThemeManager?.setTheme("${theme}", true); window.AdminApp.switchView("overview");`);
       await sleep(250);
       const mobOv = await page.eval(`document.documentElement.scrollWidth <= window.innerWidth + 1`);
-      if (!mobOv) allFails.push(`overflow mobile ${theme} overview`);
+      if (!mobOv) {
+        mobileFailed = true;
+        allFails.push(`overflow mobile ${theme} overview`);
+      }
       await page.screenshot(path.join(SHOT_DIR, `mobile-${theme}-overview.png`), true);
 
       await page.eval(`window.AdminApp.switchView("students"); document.querySelector('[data-students-mode="roster"]').click();`);
@@ -368,10 +372,15 @@ const IN_PAGE_FLOW = String.raw`
                  (!wrap || wrap.scrollWidth <= wrap.clientWidth + 2);
         })()
       `);
-      if (!mobRos) allFails.push(`overflow/clip mobile ${theme} roster`);
+      if (!mobRos) {
+        mobileFailed = true;
+        allFails.push(`overflow/clip mobile ${theme} roster`);
+      }
       await page.screenshot(path.join(SHOT_DIR, `mobile-${theme}-roster.png`), true);
     }
-    allPasses.push("viewport: mobile 390px zero horizontal overflow and zero table clipping");
+    if (!mobileFailed) {
+      allPasses.push("viewport: mobile 390px zero horizontal overflow and zero table clipping");
+    }
 
     if (page.errors.length) allFails.push("browser errors: " + page.errors.join(" | "));
     if (page.failedRequests.length) allFails.push("failed requests: " + page.failedRequests.join(" | "));

@@ -121,15 +121,31 @@
 
   function getUnitState(unitNo, unitMap) {
     const canonicalNo = getCanonicalUnitNo(unitNo);
-    const prog = (unitMap && unitMap[canonicalNo]) || {};
+    const syncNos = getUnitSyncNos(canonicalNo);
+    const recs = syncNos.map((n) => (unitMap && unitMap[n]) || null).filter(Boolean);
+    const prog = recs.length ? recs[0] : {};
     const unitData = window.CURRICULUM_DATA && window.CURRICULUM_DATA[canonicalNo];
     const locked = isUnitLocked(canonicalNo);
     const available = Boolean(unitData) && !locked;
     const totalSteps = unitData ? unitData.steps.length : 0;
-    const passed = Boolean(prog.is_passed);
-    const contentRead = Boolean(prog.is_content_read || passed);
-    const attempts = Number(prog.attempts_count || 0);
-    const stepsDone = Math.min(totalSteps, contentRead ? totalSteps : Number(prog.steps_completed || 0));
+    // หน่วยควบรวม (5&6, 7&8, 9&10) ถือว่าผ่านเมื่อบันทึกผ่านครบทุกหน่วยย่อย
+    const passed = syncNos.every((n) => Boolean(unitMap && unitMap[n] && unitMap[n].is_passed));
+    const contentRead = passed || recs.some((r) => Boolean(r.is_content_read || r.is_passed));
+    const attempts = recs.length ? Math.max(...recs.map((r) => Number(r.attempts_count || 0))) : 0;
+    const bestScore = recs.length ? Math.max(...recs.map((r) => Number(r.best_quiz_score || 0))) : 0;
+    const realTimes = recs.map((r) => Number(r.best_quiz_time_sec || 0)).filter((t) => t > 1);
+    const anyTimes = recs.map((r) => Number(r.best_quiz_time_sec || 0)).filter((t) => t > 0);
+    const bestTime = realTimes.length ? Math.min(...realTimes) : anyTimes.length ? Math.max(...anyTimes) : 0;
+    const maxSteps = recs.length ? Math.max(...recs.map((r) => Number(r.steps_completed || 0))) : 0;
+    const stepsDone = Math.min(totalSteps, contentRead ? totalSteps : maxSteps);
+    const mergedProg = Object.assign({}, prog, {
+      best_quiz_score: bestScore,
+      best_quiz_time_sec: bestTime,
+      attempts_count: attempts,
+      steps_completed: maxSteps,
+      is_content_read: contentRead,
+      is_passed: passed
+    });
 
     let statusClass = "is-neutral";
     let statusLabel = locked ? "ล็อกอยู่" : available ? "ยังไม่เริ่ม" : "รออัปเดตเนื้อหา";
@@ -140,11 +156,11 @@
       statusIcon = icon("lock");
     } else if (passed) {
       statusClass = "is-pass";
-      statusLabel = `เรียนจบ (${prog.best_quiz_score}/10)`;
+      statusLabel = `เรียนจบ (${bestScore}/10)`;
       statusIcon = icon("check");
     } else if (attempts > 0) {
       statusClass = "is-warn";
-      statusLabel = `สูงสุด ${prog.best_quiz_score}/10`;
+      statusLabel = `สูงสุด ${bestScore}/10`;
     } else if (contentRead) {
       statusClass = "is-info";
       statusLabel = "เรียนครบแล้ว พร้อมทำแบบทดสอบ";
@@ -153,7 +169,22 @@
       statusLabel = `กำลังเรียน (${stepsDone}/${totalSteps} ขั้น)`;
     }
 
-    return { prog, locked, available, totalSteps, passed, contentRead, attempts, stepsDone, statusClass, statusLabel, statusIcon };
+    return {
+      prog: mergedProg,
+      locked,
+      available,
+      totalSteps,
+      passed,
+      contentRead,
+      isRead: contentRead,
+      attempts,
+      bestScore,
+      bestTime,
+      stepsDone,
+      statusClass,
+      statusLabel,
+      statusIcon
+    };
   }
 
   /**
@@ -194,7 +225,7 @@
     const badgeText = getUnitBadgeText(unit);
 
     return `
-      <article class="lesson-card ${opts.selected ? "is-selected-unit" : ""}" data-unit-no="${unit.no}">
+      <article class="lesson-card ${opts.selected ? "is-selected-unit" : ""} ${st.locked ? "is-locked" : ""}" data-unit-no="${unit.no}">
         <span class="lesson-card-number" aria-hidden="true">${esc(badgeText)}</span>
         <div class="lesson-card-top">
           <span class="unit-number-badge ${st.passed && !st.locked ? "is-done" : ""}">หมวด ${unit.moduleId}</span>
@@ -259,7 +290,6 @@
 
   const GLASS_SEED = 21901;
   const GAP = 2;
-  const STAIR_ROWS = 5; // แถวบนที่มีขั้นบันได แถวถัดลงไปเต็มทุกช่อง
 
   function tileHtml(r, cols, offsets, holes) {
     let html = "";
@@ -413,8 +443,9 @@
         if (raf) return;
         raf = requestAnimationFrame(() => {
           raf = 0;
-          if (!active || !last) return;
+          if (!active || !last || !active.isConnected) return;
           const rect = active.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
           const px = (last.clientX - rect.left) / rect.width;
           const py = (last.clientY - rect.top) / rect.height;
           active.style.setProperty("--rx", `${((0.5 - py) * 5).toFixed(2)}deg`);
@@ -426,7 +457,12 @@
       },
       { passive: true }
     );
-    document.addEventListener("pointerleave", () => active && reset(active));
+    document.addEventListener("pointerleave", () => {
+      if (active) {
+        reset(active);
+        active = null;
+      }
+    });
   }
 
   function initHeaderScrollState() {
@@ -452,32 +488,38 @@
      ========================================================================== */
 
   const Bookmarks = {
+    _cacheKey: "",
+    _cacheSet: null,
     _key() {
       const user = window.AuthManager && window.AuthManager.getCurrentUser && window.AuthManager.getCurrentUser();
       return `cdti_21901_bookmarks_${user && user.student_id ? user.student_id : "guest"}`;
     },
-    _read() {
+    _loadSet() {
+      const key = this._key();
+      if (this._cacheKey === key && this._cacheSet) return this._cacheSet;
+      let list = [];
       try {
-        const raw = localStorage.getItem(this._key());
+        const raw = localStorage.getItem(key);
         const arr = raw ? JSON.parse(raw) : [];
-        return Array.isArray(arr) ? arr.map(Number).filter((n) => n >= 1 && n <= CFG.TOTAL_UNITS) : [];
-      } catch (e) {
-        return [];
-      }
+        if (Array.isArray(arr)) list = arr.map(Number).filter((n) => n >= 1 && n <= CFG.TOTAL_UNITS);
+      } catch (e) {}
+      this._cacheKey = key;
+      this._cacheSet = new Set(list);
+      return this._cacheSet;
     },
     has(unitNo) {
-      return this._read().includes(Number(unitNo));
+      return this._loadSet().has(Number(unitNo));
     },
     toggle(unitNo) {
       const no = Number(unitNo);
-      const list = this._read();
-      const idx = list.indexOf(no);
-      if (idx >= 0) list.splice(idx, 1);
-      else list.push(no);
+      const set = this._loadSet();
+      const added = !set.has(no);
+      if (added) set.add(no);
+      else set.delete(no);
       try {
-        localStorage.setItem(this._key(), JSON.stringify(list));
+        localStorage.setItem(this._cacheKey, JSON.stringify(Array.from(set)));
       } catch (e) {}
-      return idx < 0;
+      return added;
     }
   };
 

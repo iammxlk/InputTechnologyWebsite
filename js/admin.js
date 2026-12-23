@@ -41,7 +41,12 @@
     drawerHighlightUnit: null,
     drawerOpener: null,
     studentLogsCache: {},
-    pendingConfirm: null
+    pendingConfirm: null,
+    isConfirmBusy: false,
+    overviewReqSeq: 0,
+    drawerCloseTimer: 0,
+    studentClassCache: new Map(),
+    unlockedPassCache: new Map()
   };
 
   /* ==========================================================================
@@ -49,35 +54,81 @@
      ========================================================================== */
 
   const esc = (s) => (Utils && Utils.escapeHtml ? Utils.escapeHtml(s) : String(s == null ? "" : s));
+  const UNLOCKED_UNIT_NOS = Array.isArray(CFG.UNLOCKED_UNITS)
+    ? CFG.UNLOCKED_UNITS.slice()
+    : Array.from({ length: CFG.TOTAL_UNITS }, (_, i) => i + 1);
+  const UNLOCKED_UNIT_SET = new Set(UNLOCKED_UNIT_NOS);
 
   function getUnlockedUnitNos() {
-    if (Array.isArray(CFG.UNLOCKED_UNITS)) return CFG.UNLOCKED_UNITS.slice();
-    const out = [];
-    for (let i = 1; i <= CFG.TOTAL_UNITS; i++) out.push(i);
-    return out;
+    return UNLOCKED_UNIT_NOS;
   }
 
   function getTotalUnlockedCount() {
-    return getUnlockedUnitNos().length;
+    return UNLOCKED_UNIT_NOS.length;
   }
 
   function getStudentUnitRec(student, unitMeta) {
     const units = (student && student.units) || {};
     const nos = Utils.getUnitSyncNos(unitMeta);
-    for (let i = 0; i < nos.length; i++) {
-      if (units[nos[i]]) return units[nos[i]];
-    }
-    return null;
+    const recs = nos.map((n) => units[n]).filter(Boolean);
+    if (!recs.length) return null;
+    if (recs.length === 1) return recs[0];
+
+    // สำหรับหน่วยควบรวม (5&6, 7&8, 9&10) รวมสถานะให้แม่นยำ: ผ่านเมื่อผ่านครบทุกหน่วยย่อย
+    const allPassed = nos.every((n) => Boolean(units[n] && units[n].is_passed));
+    const anyRead = recs.some((r) => Boolean(r.is_content_read || r.is_passed));
+    const maxSteps = Math.max(...recs.map((r) => Number(r.steps_completed || 0)));
+    const maxAttempts = Math.max(...recs.map((r) => Number(r.attempts_count || 0)));
+    const bestScore = Math.max(...recs.map((r) => Number(r.best_quiz_score || 0)));
+    const realTimes = recs
+      .map((r) => Number(r.best_quiz_time_sec || 0))
+      .filter((t) => t > 1);
+    const fallbackTimes = recs.map((r) => Number(r.best_quiz_time_sec || 0)).filter((t) => t > 0);
+    const bestTime = realTimes.length ? Math.min(...realTimes) : fallbackTimes.length ? Math.max(...fallbackTimes) : 0;
+
+    return {
+      unit_no: unitMeta.no,
+      steps_completed: maxSteps,
+      is_content_read: anyRead,
+      best_quiz_score: bestScore,
+      best_quiz_time_sec: bestTime,
+      is_passed: allPassed,
+      attempts_count: maxAttempts,
+      updated_at: recs[0].updated_at || ""
+    };
   }
 
   function countStudentUnlockedPassed(student) {
-    const unlockedSet = new Set(getUnlockedUnitNos());
-    const units = (student && student.units) || {};
+    if (!student) return 0;
+    if (state.unlockedPassCache.has(student.student_id)) {
+      return state.unlockedPassCache.get(student.student_id);
+    }
+    const units = student.units || {};
     let count = 0;
-    unlockedSet.forEach((uNo) => {
+    UNLOCKED_UNIT_SET.forEach((uNo) => {
       if (units[uNo] && units[uNo].is_passed) count += 1;
     });
+    state.unlockedPassCache.set(student.student_id, count);
     return count;
+  }
+
+  function rebuildStudentCaches() {
+    state.unlockedPassCache.clear();
+    state.studentClassCache.clear();
+    state.students.forEach((st) => {
+      countStudentUnlockedPassed(st);
+      state.studentClassCache.set(st.student_id, computeStudentClassification(st));
+    });
+  }
+
+  function classifyStudent(student) {
+    if (!student) return { key: "not_started", label: "ยังไม่เริ่ม", pillClass: "is-neutral", priority: 2 };
+    if (state.studentClassCache.has(student.student_id)) {
+      return state.studentClassCache.get(student.student_id);
+    }
+    const res = computeStudentClassification(student);
+    state.studentClassCache.set(student.student_id, res);
+    return res;
   }
 
   function hasAnyProgress(student) {
@@ -96,7 +147,7 @@
     return Date.now() - ms > 7 * 24 * 60 * 60 * 1000;
   }
 
-  function classifyStudent(student) {
+  function computeStudentClassification(student) {
     const unlockedTotal = getTotalUnlockedCount();
     const unlockedPassed = countStudentUnlockedPassed(student);
     const anyProg = hasAnyProgress(student);
@@ -139,24 +190,38 @@
   }
 
   function buildLessonAnalyticsRows() {
-    const byNo = new Map((state.unitAnalytics || []).map((a) => [Number(a.unit_no), a]));
-    const totalStudents = state.students.length;
+    const students = state.students || [];
+    const totalStudents = students.length;
 
     return CFG.UNITS_METADATA.map((meta) => {
       const canonical = meta.no;
-      const stat = byNo.get(canonical) || {
-        unit_no: canonical,
-        read_count: 0,
-        attempted_count: 0,
-        passed_count: 0,
-        pass_rate: 0,
-        avg_score: null,
-        avg_attempts: 0,
-        avg_time_sec: 0
-      };
       const locked = Utils.isUnitLocked(canonical);
       const displayNo = Utils.getUnitDisplayNo(meta);
       const shortTitle = meta.title.replace(/\s*\([^)]*\)\s*/g, "").trim();
+
+      let readCount = 0;
+      let attemptedCount = 0;
+      let passedCount = 0;
+      let scoreSum = 0;
+      let attemptsSum = 0;
+      let timeSum = 0;
+      let timeCount = 0;
+
+      students.forEach((st) => {
+        const rec = getStudentUnitRec(st, meta);
+        if (!rec) return;
+        if (rec.is_content_read || rec.is_passed) readCount += 1;
+        if (Number(rec.attempts_count || 0) > 0) {
+          attemptedCount += 1;
+          scoreSum += Number(rec.best_quiz_score || 0);
+          attemptsSum += Number(rec.attempts_count || 0);
+          if (Number(rec.best_quiz_time_sec || 0) > 0) {
+            timeSum += Number(rec.best_quiz_time_sec || 0);
+            timeCount += 1;
+          }
+        }
+        if (rec.is_passed) passedCount += 1;
+      });
 
       return {
         unitNo: canonical,
@@ -165,13 +230,13 @@
         title: meta.title,
         shortTitle,
         locked,
-        read_count: stat.read_count,
-        attempted_count: stat.attempted_count,
-        passed_count: stat.passed_count,
-        pass_rate: totalStudents > 0 ? Math.round((stat.passed_count / totalStudents) * 1000) / 10 : 0,
-        avg_score: stat.avg_score,
-        avg_attempts: stat.avg_attempts,
-        avg_time_sec: stat.avg_time_sec
+        read_count: readCount,
+        attempted_count: attemptedCount,
+        passed_count: passedCount,
+        pass_rate: totalStudents > 0 ? Math.round((passedCount / totalStudents) * 1000) / 10 : 0,
+        avg_score: attemptedCount > 0 ? Math.round((scoreSum / attemptedCount) * 10) / 10 : null,
+        avg_attempts: attemptedCount > 0 ? Math.round((attemptsSum / attemptedCount) * 10) / 10 : 0,
+        avg_time_sec: timeCount > 0 ? Math.round(timeSum / timeCount) : 0
       };
     });
   }
@@ -226,12 +291,25 @@
   }
 
   function formatLogTarget(targetId) {
-    const raw = String(targetId || "");
-    const m = raw.match(/^UNIT_(\d+)$/i);
-    if (m) {
-      const no = Number(m[1]);
+    const raw = String(targetId || "").trim();
+    const singleMatch = raw.match(/^(?:UNIT_|U)(\d+)$/i);
+    if (singleMatch) {
+      const no = Number(singleMatch[1]);
       return `หน่วยที่ ${Utils.getUnitDisplayNo(no)}`;
     }
+    const multiMatch = raw.match(/^UNITS_([\d_]+)$/i);
+    if (multiMatch) {
+      const labels = [];
+      multiMatch[1].split("_").forEach((part) => {
+        const n = Number(part);
+        if (!n) return;
+        const disp = Utils.getUnitDisplayNo(n);
+        if (!labels.includes(disp)) labels.push(disp);
+      });
+      if (labels.length) return `หน่วยที่ ${labels.join(", ")}`;
+    }
+    const byMatch = raw.match(/^BY_(.+)$/i);
+    if (byMatch) return `โดย ${byMatch[1]}`;
     if (raw === "ACCOUNT") return "บัญชีผู้เรียน";
     if (raw === "SESSION") return "เซสชัน";
     if (raw === "SECURITY") return "ความปลอดภัย";
@@ -239,6 +317,20 @@
     if (raw === "ALL_UNITS") return "ทุกหน่วย (1-16)";
     if (raw.startsWith("CERT")) return "เกียรติบัตร 21901-2017";
     return raw || "-";
+  }
+
+  function updateLockedFilterLabels() {
+    const lockedLabels = CFG.UNITS_METADATA
+      .filter((m) => Utils.isUnitLocked(m.no))
+      .map((m) => Utils.getUnitDisplayNo(m));
+    const matWrap = document.getElementById("admin-matrix-hide-locked-wrap");
+    const matLabel = document.getElementById("admin-matrix-hide-locked-label");
+    if (matWrap) {
+      matWrap.classList.toggle("hidden", lockedLabels.length === 0);
+    }
+    if (matLabel && lockedLabels.length) {
+      matLabel.textContent = `ซ่อนหน่วยที่ล็อก (${lockedLabels.join(", ")})`;
+    }
   }
 
   function setAlertBox(id, message, type = "error") {
@@ -351,6 +443,7 @@
 
   async function refreshOverview(options = {}) {
     if (!state.token) return;
+    const reqSeq = ++state.overviewReqSeq;
     state.isLoading = true;
     const refreshBtn = document.getElementById("admin-refresh-btn");
     const errorPanel = document.getElementById("admin-overview-error");
@@ -364,6 +457,7 @@
 
     try {
       const res = await API.adminGetOverview(state.token);
+      if (reqSeq !== state.overviewReqSeq) return;
       if (handleUnauthorized(res)) return;
       if (!res || !res.ok) {
         if (errorPanel) {
@@ -385,9 +479,11 @@
       state.allLogs = state.recentLogs.slice();
       state.fetchedAt = res.fetched_at || new Date().toISOString();
       state.studentLogsCache = {};
+      rebuildStudentCaches();
+      updateLockedFilterLabels();
 
       showAdminShell();
-      renderAllViews();
+      renderActiveView();
 
       if (state.drawerStudentId) {
         const stillExists = state.students.find((s) => s.student_id === state.drawerStudentId);
@@ -398,7 +494,9 @@
         Utils.showToast("อัปเดตข้อมูลล่าสุดจากระบบเรียบร้อยแล้ว", "success");
       }
     } finally {
-      state.isLoading = false;
+      if (reqSeq === state.overviewReqSeq) {
+        state.isLoading = false;
+      }
       if (options.showButtonLoading && refreshBtn) {
         window.MotionEngine?.setButtonLoading(refreshBtn, false);
       } else {
@@ -429,11 +527,35 @@
     }
   }
 
-  function renderAllViews() {
-    renderOverviewView();
-    renderStudentsView();
-    renderUnitsView();
-    renderLogsView();
+  function renderActiveView() {
+    if (state.activeView === "overview") renderOverviewView();
+    else if (state.activeView === "students") renderStudentsView();
+    else if (state.activeView === "units") renderUnitsView();
+    else if (state.activeView === "logs") renderLogsView();
+  }
+
+  function renderOverviewChart(precomputedLessons) {
+    const lessons = precomputedLessons || buildLessonAnalyticsRows();
+    const unlockedLessons = lessons.filter((l) => !l.locked);
+    const chartRows = state.chartHideLocked ? unlockedLessons : lessons;
+    const chartSub = document.getElementById("admin-chart-subtitle");
+    if (chartSub) {
+      chartSub.textContent =
+        state.chartMetric === "avg_score"
+          ? "แสดงคะแนนเฉลี่ยของผู้ที่เข้าทำแบบทดสอบในแต่ละบทเรียน (เส้นประคือเกณฑ์ผ่าน 8/10)"
+          : "แสดงร้อยละของผู้เรียนที่สอบผ่านเกณฑ์ 8/10 ในแต่ละบทเรียน (เส้นประคือเกณฑ์เป้าหมาย 80%)";
+    }
+    const chartHost = document.getElementById("admin-unit-chart-host");
+    if (chartHost && window.AdminCharts) {
+      window.AdminCharts.renderUnitBarChart(chartHost, chartRows, {
+        metric: state.chartMetric,
+        totalStudents: state.students.length,
+        onSelectUnit: (unitNo) => {
+          state.selectedUnitNo = unitNo;
+          switchView("units");
+        }
+      });
+    }
   }
 
   /* ==========================================================================
@@ -524,25 +646,7 @@
     setText("kpi-cert-sub", `ผ่านหน่วยที่เปิดแล้ว ${unlockedDoneCount} คน`);
 
     // SVG Unit Chart
-    const chartRows = state.chartHideLocked ? unlockedLessons : lessons;
-    const chartSub = document.getElementById("admin-chart-subtitle");
-    if (chartSub) {
-      chartSub.textContent =
-        state.chartMetric === "avg_score"
-          ? "แสดงคะแนนเฉลี่ยของผู้ที่เข้าทำแบบทดสอบในแต่ละบทเรียน (เส้นประคือเกณฑ์ผ่าน 8/10)"
-          : "แสดงร้อยละของผู้เรียนที่สอบผ่านเกณฑ์ 8/10 ในแต่ละบทเรียน (เส้นประคือเกณฑ์เป้าหมาย 80%)";
-    }
-    const chartHost = document.getElementById("admin-unit-chart-host");
-    if (chartHost && window.AdminCharts) {
-      window.AdminCharts.renderUnitBarChart(chartHost, chartRows, {
-        metric: state.chartMetric,
-        totalStudents: total,
-        onSelectUnit: (unitNo) => {
-          state.selectedUnitNo = unitNo;
-          switchView("units");
-        }
-      });
-    }
+    renderOverviewChart(lessons);
 
     // Attention Queue (capped at 5 rows)
     const countPill = document.getElementById("admin-attention-count-pill");
@@ -564,7 +668,7 @@
               <li class="admin-attention-item">
                 <button type="button" class="admin-attention-btn" data-open-student="${esc(student.student_id)}">
                   <span class="admin-attention-main">
-                    <img src="${esc(avatar)}" alt="" class="avatar-circle" loading="lazy" />
+                    <img src="${esc(avatar)}" alt="" class="avatar-circle" data-fallback-name="${esc(student.full_name)}" loading="lazy" decoding="async" />
                     <span class="admin-attention-info">
                       <span class="admin-attention-name">${esc(student.full_name)}</span>
                       <span class="admin-attention-reason">${esc(cls.reason || cls.label)}</span>
@@ -690,7 +794,7 @@
           <tr>
             <td>
               <div class="admin-student-cell">
-                <img src="${esc(avatar)}" alt="" class="avatar-circle" loading="lazy" />
+                <img src="${esc(avatar)}" alt="" class="avatar-circle" data-fallback-name="${esc(st.full_name)}" loading="lazy" decoding="async" />
                 <div class="admin-student-meta">
                   <button type="button" class="admin-student-name-btn" data-open-student="${esc(st.student_id)}">${esc(st.full_name)}</button>
                   <span class="admin-student-id-sub font-mono">${esc(st.student_id)}</span>
@@ -700,8 +804,8 @@
             <td>
               <div class="admin-progress-cell">
                 <div class="admin-progress-top">
-                  <strong>${passed}/${CFG.TOTAL_UNITS} หน่วย</strong>
-                  <span class="text-muted">เปิดแล้ว ${unlockedPassed}/${unlockedTotal} (${pct}%)</span>
+                  <strong>${passed}/${CFG.TOTAL_UNITS} หน่วย (${pct}%)</strong>
+                  <span class="text-muted">เปิดแล้ว ${unlockedPassed}/${unlockedTotal}</span>
                 </div>
                 <div class="progress-track is-thin">
                   <div class="progress-fill" style="width:${pct}%"></div>
@@ -1002,11 +1106,12 @@
     const btn = document.getElementById("admin-logs-refresh-btn");
     window.MotionEngine?.setButtonLoading(btn, true, "กำลังโหลด...");
     try {
+      // โหลดรายการล่าสุดแบบไม่กรอง เพื่อให้การสลับตัวกรองฝั่งผู้ใช้ครบถ้วนเสมอ
       const res = await API.adminGetActivityLogs({
         admin_token: state.token,
-        action_type: state.logsType,
-        query: state.logsSearch,
-        limit: 200
+        action_type: "ALL",
+        query: "",
+        limit: 250
       });
       if (handleUnauthorized(res)) return;
       if (res && res.ok) {
@@ -1033,6 +1138,11 @@
     const st = state.students.find((s) => s.student_id === studentId);
     if (!st) return;
 
+    if (state.drawerCloseTimer) {
+      clearTimeout(state.drawerCloseTimer);
+      state.drawerCloseTimer = 0;
+    }
+
     state.drawerStudentId = studentId;
     state.drawerTab = opts.tab || "progress";
     state.drawerHighlightUnit = opts.highlightUnit ? Number(opts.highlightUnit) : null;
@@ -1057,14 +1167,23 @@
     const overlay = document.getElementById("admin-student-drawer");
     if (!overlay || overlay.classList.contains("hidden")) return;
 
+    if (state.drawerCloseTimer) {
+      clearTimeout(state.drawerCloseTimer);
+      state.drawerCloseTimer = 0;
+    }
+
     state.drawerStudentId = "";
     state.drawerHighlightUnit = null;
-    document.body.classList.remove("is-modal-open");
+    const anyModalOpen = Boolean(document.querySelector(".modal-overlay:not(.hidden):not(.is-modal-leaving)"));
+    if (!anyModalOpen) {
+      document.body.classList.remove("is-modal-open");
+    }
 
     const finish = () => {
+      state.drawerCloseTimer = 0;
       overlay.classList.add("hidden");
       overlay.classList.remove("is-open", "is-closing");
-      if (state.drawerOpener && typeof state.drawerOpener.focus === "function") {
+      if (state.drawerOpener && typeof state.drawerOpener.focus === "function" && state.drawerOpener.isConnected) {
         state.drawerOpener.focus();
       }
       state.drawerOpener = null;
@@ -1075,7 +1194,7 @@
     } else {
       overlay.classList.add("is-closing");
       overlay.classList.remove("is-open");
-      setTimeout(finish, 180);
+      state.drawerCloseTimer = setTimeout(finish, 180);
     }
   }
 
@@ -1160,10 +1279,10 @@
         const hasRec = Boolean(rec && (rec.steps_completed > 0 || rec.is_content_read || rec.attempts_count > 0));
 
         return `
-          <tr class="${highlight ? "is-highlighted" : ""}">
+          <tr class="${highlight ? "is-highlighted" : ""}" data-drawer-unit-row="${meta.no}">
             <td>
               <strong>หน่วย ${esc(disp)}</strong>
-              ${locked ? `<span class="text-muted"> (ล็อก)</span>` : ""}
+              ${locked ? `<span class="text-muted" title="${esc(Utils.getUnitUnlockLabel ? Utils.getUnitUnlockLabel(meta) : "")}"> (ล็อก)</span>` : ""}
             </td>
             <td class="${rec && rec.is_content_read ? "text-success" : "text-muted"}">${esc(readText)}</td>
             <td class="num ${rec && rec.is_passed ? "text-success" : ""}">${esc(scoreText)}</td>
@@ -1200,7 +1319,7 @@
       if (state.drawerStudentId === studentId) {
         renderStudentLogsList(listEl, state.studentLogsCache[studentId]);
       }
-    } else {
+    } else if (state.drawerStudentId === studentId) {
       listEl.innerHTML = `<li class="admin-attention-empty">${esc((res && res.error) || "โหลดประวัติกิจกรรมไม่สำเร็จ")}</li>`;
     }
   }
@@ -1301,7 +1420,12 @@
      ========================================================================== */
 
   function csvEscape(val) {
-    const s = String(val == null ? "" : val);
+    if (typeof val === "number") return String(val);
+    let s = String(val == null ? "" : val);
+    // ป้องกัน CSV Formula Injection (Excel DDE/Formula execution) โดยไม่กระทบเครื่องหมายขีด "-" เดี่ยว
+    if (/^[\s]*[=+@\t\r]/.test(s) || (/^[\s]*-/.test(s) && s.trim() !== "-")) {
+      s = "'" + s;
+    }
     if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   }
@@ -1327,8 +1451,8 @@
     return `${y}${m}${day}`;
   }
 
-  function exportSummaryCsv() {
-    const list = getFilteredStudents();
+  function exportSummaryCsv(opts = {}) {
+    const list = opts.useAll ? state.students.slice() : getFilteredStudents();
     const unlockedTotal = getTotalUnlockedCount();
     const header = [
       "รหัสนักเรียน",
@@ -1355,7 +1479,7 @@
           Utils.formatDuration(st.total_time_sec),
           st.cert_unlocked ? "ปลดล็อกแล้ว" : "ยังไม่ปลดล็อก",
           cls.label,
-          st.last_active_at || ""
+          st.last_active_at ? formatShortDateTime(st.last_active_at) : ""
         ];
       })
     );
@@ -1365,7 +1489,11 @@
 
   function exportMatrixCsv() {
     const list = getFilteredStudents();
-    const unitCols = CFG.UNITS_METADATA.map((m) => `หน่วยที่ ${Utils.getUnitDisplayNo(m)}`);
+    const unitCols = CFG.UNITS_METADATA.map((m) => {
+      const weight = Utils.getUnitSyncNos(m).length;
+      const disp = Utils.getUnitDisplayNo(m);
+      return weight > 1 ? `หน่วยที่ ${disp} (x${weight})` : `หน่วยที่ ${disp}`;
+    });
     const header = ["รหัสนักเรียน", "ชื่อ-นามสกุล", "หน่วยที่ผ่าน (/16)", "คะแนนรวม (/160)"].concat(unitCols);
 
     const rows = [header].concat(
@@ -1432,6 +1560,7 @@
         saveToken(res.admin_token);
         state.admin = res.admin;
         state.pwdBannerDismissed = false;
+        loginForm.reset();
         showAdminShell();
         await refreshOverview();
         window.SoundEngine?.playSuccess?.();
@@ -1441,24 +1570,27 @@
     });
 
     // Enter Demo Sandbox explicitly when Cloud Code.gs isn't deployed yet
-    document.getElementById("admin-enter-sandbox-btn")?.addEventListener("click", async () => {
-      API.setAdminSandboxMode(true);
-      updateConnectionCaption();
-      document.getElementById("admin-backend-outdated-box")?.classList.add("hidden");
-      setAlertBox("admin-login-alert", "");
-      const uEl = document.getElementById("admin-username");
-      const pEl = document.getElementById("admin-password");
-      const username = (uEl && uEl.value.trim()) || "admin";
-      const password = (pEl && pEl.value) || "admin";
-      const res = await API.adminLogin({ username, password });
-      if (res && res.ok) {
-        saveToken(res.admin_token);
-        state.admin = res.admin;
-        showAdminShell();
-        await refreshOverview();
-        Utils.showToast("เข้าสู่โหมดทดลองในเครื่อง (Sandbox) เรียบร้อยแล้ว", "info");
-      } else {
-        setAlertBox("admin-login-alert", (res && res.error) || "ใช้ชื่อผู้ใช้ admin และรหัสผ่าน admin สำหรับโหมดทดลอง");
+    document.getElementById("admin-enter-sandbox-btn")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      window.MotionEngine?.setButtonLoading(btn, true, "กำลังเข้าโหมดทดลอง...");
+      try {
+        API.setAdminSandboxMode(true);
+        updateConnectionCaption();
+        document.getElementById("admin-backend-outdated-box")?.classList.add("hidden");
+        setAlertBox("admin-login-alert", "");
+        const res = await API.adminLogin({ username: "admin", password: "admin" });
+        if (res && res.ok) {
+          saveToken(res.admin_token);
+          state.admin = res.admin;
+          loginForm?.reset();
+          showAdminShell();
+          await refreshOverview();
+          Utils.showToast("เข้าสู่โหมดทดลองในเครื่อง (Sandbox) เรียบร้อยแล้ว", "info");
+        } else {
+          setAlertBox("admin-login-alert", (res && res.error) || "ใช้ชื่อผู้ใช้ admin และรหัสผ่าน admin สำหรับโหมดทดลอง");
+        }
+      } finally {
+        window.MotionEngine?.setButtonLoading(btn, false);
       }
     });
 
@@ -1486,7 +1618,9 @@
     document.getElementById("admin-overview-retry-btn")?.addEventListener("click", () => {
       refreshOverview({ showButtonLoading: true });
     });
-    document.getElementById("admin-export-summary-btn")?.addEventListener("click", exportSummaryCsv);
+    document.getElementById("admin-export-summary-btn")?.addEventListener("click", () => {
+      exportSummaryCsv({ useAll: true });
+    });
     document.getElementById("admin-export-matrix-btn")?.addEventListener("click", exportMatrixCsv);
 
     document.querySelectorAll("[data-chart-metric]").forEach((btn) => {
@@ -1495,13 +1629,13 @@
         document.querySelectorAll("[data-chart-metric]").forEach((b) => {
           b.classList.toggle("is-active", b === btn);
         });
-        renderOverviewView();
+        renderOverviewChart();
       });
     });
 
     document.getElementById("admin-chart-hide-locked")?.addEventListener("change", (e) => {
       state.chartHideLocked = Boolean(e.target.checked);
-      renderOverviewView();
+      renderOverviewChart();
     });
 
     document.getElementById("admin-attention-view-all-btn")?.addEventListener("click", () => {
@@ -1555,10 +1689,10 @@
         `รายชื่อผู้เรียนที่ยังไม่ผ่านหน่วยที่ ${disp}: ${meta.title}`,
         ...pending.map((p, idx) => `${idx + 1}. ${p.student.student_id} ${p.student.full_name} (${p.stateLabel})`)
       ];
-      try {
-        await navigator.clipboard.writeText(lines.join("\n"));
+      const copied = await Utils.copyText(lines.join("\n"));
+      if (copied) {
         Utils.showToast(`คัดลอกรายชื่อ ${pending.length} คนเรียบร้อยแล้ว`, "success");
-      } catch (e) {
+      } else {
         Utils.showToast("ไม่สามารถคัดลอกอัตโนมัติได้ในเบราว์เซอร์นี้", "warn");
       }
     });
@@ -1586,15 +1720,26 @@
 
       const unitBtn = e.target.closest && e.target.closest("[data-select-unit]");
       if (unitBtn) {
-        state.selectedUnitNo = Number(unitBtn.getAttribute("data-select-unit"));
-        renderUnitsView();
+        const nextUnit = Number(unitBtn.getAttribute("data-select-unit"));
+        state.selectedUnitNo = nextUnit;
+        document.querySelectorAll("#admin-units-tbody tr[data-select-unit]").forEach((tr) => {
+          tr.classList.toggle("is-selected", Number(tr.getAttribute("data-select-unit")) === nextUnit);
+        });
+        renderPendingStudentsForUnit(nextUnit);
         return;
       }
 
       const focusUnitBtn = e.target.closest && e.target.closest("[data-drawer-focus-unit]");
       if (focusUnitBtn) {
-        state.drawerHighlightUnit = Number(focusUnitBtn.getAttribute("data-drawer-focus-unit"));
-        renderDrawerContent();
+        const targetUnit = Number(focusUnitBtn.getAttribute("data-drawer-focus-unit"));
+        state.drawerHighlightUnit = targetUnit;
+        let highlightedRow = null;
+        document.querySelectorAll("#drawer-units-tbody tr[data-drawer-unit-row]").forEach((tr) => {
+          const match = Number(tr.getAttribute("data-drawer-unit-row")) === targetUnit;
+          tr.classList.toggle("is-highlighted", match);
+          if (match) highlightedRow = tr;
+        });
+        highlightedRow?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         return;
       }
 
@@ -1634,11 +1779,26 @@
       btn.addEventListener("click", () => switchDrawerTab(btn.getAttribute("data-drawer-tab")));
     });
 
+    // Fallback สำหรับรูปโปรไฟล์ Google Drive ที่โหลดไม่ได้ชั่วคราว (Attention + Roster)
+    document.addEventListener(
+      "error",
+      (e) => {
+        const img = e.target;
+        if (!img || img.tagName !== "IMG") return;
+        const name = img.getAttribute("data-fallback-name");
+        if (!name || img.dataset.fallbackApplied === "1") return;
+        img.dataset.fallbackApplied = "1";
+        img.src = Utils.buildInitialsAvatarDataUrl(name);
+      },
+      true
+    );
+
     // Drawer: Edit student full name
     document.getElementById("drawer-edit-name-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const st = getActiveDrawerStudent();
       if (!st) return;
+      const targetStudentId = st.student_id;
       const newName = String(document.getElementById("drawer-input-fullname")?.value || "").trim();
       if (!newName) {
         setAlertBox("drawer-manage-alert", "กรุณากรอกชื่อ-นามสกุลผู้เรียน");
@@ -1649,10 +1809,14 @@
       try {
         const res = await API.adminUpdateStudent({
           admin_token: state.token,
-          student_id: st.student_id,
+          student_id: targetStudentId,
           full_name: newName
         });
         if (handleUnauthorized(res)) return;
+        if (state.drawerStudentId !== targetStudentId) {
+          if (res && res.ok) await refreshOverview();
+          return;
+        }
         if (!res || !res.ok) {
           setAlertBox("drawer-manage-alert", (res && res.error) || "ไม่สามารถบันทึกชื่อใหม่ได้");
           return;
@@ -1676,10 +1840,10 @@
         Utils.showToast("ยังไม่มีรหัสผ่านในช่อง กรุณากรอกหรือกดสุ่มรหัสก่อน", "warn");
         return;
       }
-      try {
-        await navigator.clipboard.writeText(val);
+      const copied = await Utils.copyText(val);
+      if (copied) {
         Utils.showToast("คัดลอกรหัสผ่านใหม่แล้ว", "success");
-      } catch (e) {
+      } else {
         Utils.showToast("ไม่สามารถคัดลอกได้", "warn");
       }
     });
@@ -1689,6 +1853,7 @@
       e.preventDefault();
       const st = getActiveDrawerStudent();
       if (!st) return;
+      const targetStudentId = st.student_id;
       const newPassword = String(document.getElementById("drawer-input-new-pwd")?.value || "");
       setAlertBox("drawer-manage-alert", "");
 
@@ -1697,10 +1862,14 @@
       try {
         const res = await API.adminResetPassword({
           admin_token: state.token,
-          student_id: st.student_id,
+          student_id: targetStudentId,
           new_password: newPassword
         });
         if (handleUnauthorized(res)) return;
+        if (state.drawerStudentId !== targetStudentId) {
+          if (res && res.ok) await refreshOverview();
+          return;
+        }
         if (!res || !res.ok) {
           setAlertBox("drawer-manage-alert", (res && res.error) || "รีเซ็ตรหัสผ่านไม่สำเร็จ");
           return;
@@ -1780,6 +1949,11 @@
       document.getElementById("admin-default-pwd-banner")?.classList.add("hidden");
     });
     document.getElementById("admin-account-close-btn")?.addEventListener("click", () => closeModal("admin-account-modal"));
+    document.getElementById("admin-account-modal")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "admin-account-modal") {
+        closeModal("admin-account-modal");
+      }
+    });
 
     document.getElementById("admin-change-pwd-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1824,19 +1998,26 @@
 
     // Confirm Modal controls
     const closeConfirm = () => {
+      if (state.isConfirmBusy) return;
       state.pendingConfirm = null;
       closeModal("admin-confirm-modal");
     };
     document.getElementById("admin-confirm-close-btn")?.addEventListener("click", closeConfirm);
     document.getElementById("admin-confirm-cancel-btn")?.addEventListener("click", closeConfirm);
+    document.getElementById("admin-confirm-modal")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "admin-confirm-modal") {
+        closeConfirm();
+      }
+    });
     document.getElementById("admin-confirm-ok-btn")?.addEventListener("click", async () => {
       const pending = state.pendingConfirm;
-      if (!pending) return;
+      if (!pending || state.isConfirmBusy) return;
       const typed = String(document.getElementById("admin-confirm-input")?.value || "").trim();
       if (pending.requireText && typed.toLowerCase() !== String(pending.requireText).toLowerCase()) {
         setAlertBox("admin-confirm-alert", `กรุณาพิมพ์ ${pending.requireText} ให้ตรงกันก่อนกดยืนยัน`);
         return;
       }
+      state.isConfirmBusy = true;
       const btn = document.getElementById("admin-confirm-ok-btn");
       window.MotionEngine?.setButtonLoading(btn, true, "กำลังดำเนินการ...");
       try {
@@ -1845,8 +2026,10 @@
           setAlertBox("admin-confirm-alert", out.error);
           return;
         }
+        state.isConfirmBusy = false;
         closeConfirm();
       } finally {
+        state.isConfirmBusy = false;
         window.MotionEngine?.setButtonLoading(btn, false);
       }
     });
@@ -1884,6 +2067,11 @@
       const res = await API.adminVerifySession(storedToken);
       if (res && res.ok) {
         state.admin = res.admin;
+        showAdminShell();
+        await refreshOverview();
+      } else if (res && res.offline) {
+        // เครือข่ายสะดุดชั่วคราว: เก็บโทเคนไว้และแสดงหน้าหลักพร้อมแถบลองโหลดใหม่
+        state.admin = { username: "admin", display_name: "ครูผู้สอน", using_default_password: false };
         showAdminShell();
         await refreshOverview();
       } else {

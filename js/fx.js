@@ -59,23 +59,35 @@
     const zones = Array.from(document.querySelectorAll(".glass-zone"));
     if (!zones.length || typeof IntersectionObserver === "undefined") return;
     const visible = new Set();
+    const tileCache = new WeakMap();
     let timer = 0;
+
+    function getZoneTiles(zone) {
+      const grid = zone.querySelector(".glass-grid");
+      const count = grid ? grid.childElementCount : 0;
+      const cached = tileCache.get(zone);
+      if (cached && cached.count === count) return cached.tiles;
+      const tiles = Array.from(zone.querySelectorAll(".glass-tile:not(.is-void)"));
+      tileCache.set(zone, { count, tiles });
+      return tiles;
+    }
 
     function tick() {
       if (isReduced() || document.hidden || !visible.size) return;
       visible.forEach((zone) => {
-        const tiles = zone.querySelectorAll(".glass-tile:not(.is-void):not(.is-pulse)");
+        const tiles = getZoneTiles(zone);
         if (!tiles.length) return;
         // เลือกจากแถวบน ๆ ที่ยังไม่ถูกการ์ดบัง
         const pool = Math.min(tiles.length, 60);
         const tile = tiles[Math.floor(Math.random() * pool)];
+        if (!tile || tile.classList.contains("is-pulse")) return;
         tile.classList.add("is-pulse");
         setTimeout(() => tile.classList.remove("is-pulse"), 1850);
       });
     }
 
     function sync() {
-      const shouldRun = visible.size > 0 && !document.hidden;
+      const shouldRun = visible.size > 0 && !document.hidden && !isReduced();
       if (shouldRun && !timer) timer = setInterval(tick, 520);
       if (!shouldRun && timer) {
         clearInterval(timer);
@@ -92,6 +104,12 @@
     });
     zones.forEach((z) => io.observe(z));
     document.addEventListener("visibilitychange", sync);
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(sync).observe(root, {
+        attributes: true,
+        attributeFilter: ["data-motion"]
+      });
+    }
   }
 
   /* ---------- 4. แคปซูลเมนูเลื่อนตามหน้าที่เลือก ---------- */
@@ -160,10 +178,19 @@
 
   // คลาสแอนิเมชันเข้าหน้าถูกถอดออกเมื่อเล่นจบ เนื้อหาที่วาดใหม่ภายหลังจึงไม่เล่นซ้ำ
   function initViewEnterCleanup() {
+    const timers = new WeakMap();
     document.addEventListener("animationend", (e) => {
       const el = e.target;
       if (!el.classList || !el.classList.contains("is-view-entering")) return;
-      setTimeout(() => el.classList.remove("is-view-entering"), 900);
+      const prev = timers.get(el);
+      if (prev) clearTimeout(prev);
+      timers.set(
+        el,
+        setTimeout(() => {
+          timers.delete(el);
+          el.classList.remove("is-view-entering");
+        }, 900)
+      );
     });
   }
 

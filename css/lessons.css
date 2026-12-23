@@ -699,11 +699,11 @@ button.toc-item:hover:not(:disabled) {
   height: 13px;
 }
 
-.lesson-data-table tbody tr {
+.lesson-data-table tbody tr td {
   transition: background-color var(--t-fast) ease;
 }
 
-.lesson-data-table tbody tr:hover {
+.lesson-data-table tbody tr:hover td {
   background-color: var(--accent-tint);
 }
 

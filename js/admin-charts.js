@@ -116,61 +116,142 @@
     `;
 
     const tooltip = hostEl.querySelector(".admin-chart-tooltip");
+    const svgEl = hostEl.querySelector(".admin-chart-svg");
     const rowByNo = new Map(list.map((r) => [String(r.unitNo), r]));
+    let activeTipUnit = "";
+    let cachedHostRect = null;
+    let cachedTipSize = { w: 0, h: 0 };
+    let moveRaf = 0;
+    let lastClientX = 0;
+    let lastClientY = 0;
+    let lastColEl = null;
 
-    function showTip(colEl, clientX, clientY) {
-      if (!tooltip) return;
-      const item = rowByNo.get(colEl.getAttribute("data-chart-unit"));
-      if (!item) return;
-
-      const hostRect = hostEl.getBoundingClientRect();
-      const scoreText = item.avg_score !== null && item.avg_score !== undefined ? `${item.avg_score.toFixed(1)}/10` : "ยังไม่สอบ";
-      const subText = item.locked
-        ? "หน่วยนี้ยังล็อกอยู่ระหว่างปรับปรุงเนื้อหา"
-        : `สอบผ่าน ${item.passed_count}/${totalStudents} คน (${Math.round(item.pass_rate)}%) | เฉลี่ย ${scoreText}`;
-
-      tooltip.innerHTML = `
-        <strong>หน่วยที่ ${esc(item.displayNo)}: ${esc(item.shortTitle)}</strong>
-        <span class="admin-chart-tooltip-sub">${esc(subText)}</span>
-      `;
-      tooltip.classList.add("is-visible");
-
-      const tipRect = tooltip.getBoundingClientRect();
-      let left = clientX - hostRect.left + 12;
-      let top = clientY - hostRect.top - tipRect.height - 10;
-      if (left + tipRect.width > hostRect.width - 6) {
-        left = Math.max(6, hostRect.width - tipRect.width - 6);
+    function positionTip(clientX, clientY) {
+      if (!tooltip || !cachedHostRect) return;
+      let left = clientX - cachedHostRect.left + 12;
+      let top = clientY - cachedHostRect.top - cachedTipSize.h - 10;
+      if (left + cachedTipSize.w > cachedHostRect.width - 6) {
+        left = Math.max(6, cachedHostRect.width - cachedTipSize.w - 6);
       }
       if (top < 4) {
-        top = Math.min(hostRect.height - tipRect.height - 4, clientY - hostRect.top + 14);
+        top = Math.min(cachedHostRect.height - cachedTipSize.h - 4, clientY - cachedHostRect.top + 14);
       }
       tooltip.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
     }
 
+    function showTip(colEl, clientX, clientY) {
+      if (!tooltip || !colEl) return;
+      const unitKey = colEl.getAttribute("data-chart-unit") || "";
+      const item = rowByNo.get(unitKey);
+      if (!item) return;
+
+      if (!cachedHostRect) {
+        cachedHostRect = hostEl.getBoundingClientRect();
+      }
+      if (activeTipUnit !== unitKey) {
+        activeTipUnit = unitKey;
+        const scoreText =
+          item.avg_score !== null && item.avg_score !== undefined ? `${item.avg_score.toFixed(1)}/10` : "ยังไม่สอบ";
+        const unlockLabel =
+          item.locked && window.AppUtils && window.AppUtils.getUnitUnlockLabel
+            ? window.AppUtils.getUnitUnlockLabel(item.meta)
+            : "";
+        const subText = item.locked
+          ? unlockLabel
+            ? `ล็อกอยู่ (${unlockLabel})`
+            : "หน่วยนี้ยังล็อกอยู่ระหว่างปรับปรุงเนื้อหา"
+          : `สอบผ่าน ${item.passed_count}/${totalStudents} คน (${Math.round(item.pass_rate)}%) | เฉลี่ย ${scoreText}`;
+
+        tooltip.innerHTML = `
+          <strong>หน่วยที่ ${esc(item.displayNo)}: ${esc(item.shortTitle)}</strong>
+          <span class="admin-chart-tooltip-sub">${esc(subText)}</span>
+        `;
+        tooltip.classList.add("is-visible");
+        const tipRect = tooltip.getBoundingClientRect();
+        cachedTipSize = { w: tipRect.width, h: tipRect.height };
+      } else {
+        tooltip.classList.add("is-visible");
+      }
+
+      positionTip(clientX, clientY);
+    }
+
     function hideTip() {
+      if (moveRaf) {
+        cancelAnimationFrame(moveRaf);
+        moveRaf = 0;
+      }
+      activeTipUnit = "";
+      cachedHostRect = null;
+      lastColEl = null;
       if (tooltip) tooltip.classList.remove("is-visible");
     }
 
-    hostEl.querySelectorAll(".admin-chart-col").forEach((colEl) => {
-      colEl.addEventListener("pointermove", (e) => showTip(colEl, e.clientX, e.clientY));
-      colEl.addEventListener("pointerleave", hideTip);
-      colEl.addEventListener("focus", () => {
+    if (svgEl) {
+      svgEl.addEventListener("pointerenter", () => {
+        cachedHostRect = hostEl.getBoundingClientRect();
+      });
+      svgEl.addEventListener(
+        "pointermove",
+        (e) => {
+          const colEl = e.target.closest && e.target.closest(".admin-chart-col");
+          if (!colEl) {
+            hideTip();
+            return;
+          }
+          lastColEl = colEl;
+          lastClientX = e.clientX;
+          lastClientY = e.clientY;
+          if (moveRaf) return;
+          moveRaf = requestAnimationFrame(() => {
+            moveRaf = 0;
+            if (lastColEl) showTip(lastColEl, lastClientX, lastClientY);
+          });
+        },
+        { passive: true }
+      );
+      svgEl.addEventListener("pointerleave", hideTip);
+      svgEl.addEventListener("focusin", (e) => {
+        const colEl = e.target.closest && e.target.closest(".admin-chart-col");
+        if (!colEl) return;
+        cachedHostRect = hostEl.getBoundingClientRect();
         const r = colEl.getBoundingClientRect();
         showTip(colEl, r.left + r.width / 2, r.top + 20);
       });
-      colEl.addEventListener("blur", hideTip);
-      colEl.addEventListener("click", () => {
-        const uNo = Number(colEl.getAttribute("data-chart-unit"));
+      svgEl.addEventListener("focusout", hideTip);
+      svgEl.addEventListener("click", (e) => {
+        const colEl = e.target.closest && e.target.closest(".admin-chart-col");
+        const uNo = colEl ? Number(colEl.getAttribute("data-chart-unit")) : 0;
         if (onSelectUnit && uNo) onSelectUnit(uNo);
       });
-      colEl.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
+      svgEl.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const colEl = e.target.closest && e.target.closest(".admin-chart-col");
+        const uNo = colEl ? Number(colEl.getAttribute("data-chart-unit")) : 0;
+        if (onSelectUnit && uNo) {
           e.preventDefault();
-          const uNo = Number(colEl.getAttribute("data-chart-unit"));
-          if (onSelectUnit && uNo) onSelectUnit(uNo);
+          onSelectUnit(uNo);
         }
       });
-    });
+    }
+
+    if (typeof ResizeObserver !== "undefined") {
+      if (hostEl.__chartRo) {
+        hostEl.__chartRo.disconnect();
+      }
+      let prevNarrow = isNarrow;
+      const ro = new ResizeObserver(() => {
+        const nowW = hostEl.clientWidth;
+        if (nowW <= 0) return;
+        const nowNarrow = nowW < 500;
+        if (nowNarrow !== prevNarrow) {
+          prevNarrow = nowNarrow;
+          renderUnitBarChart(hostEl, rows, options);
+        }
+      });
+      ro.observe(hostEl);
+      hostEl.__chartRo = ro;
+    }
   }
 
   window.AdminCharts = {

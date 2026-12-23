@@ -1308,7 +1308,7 @@
       const idx = Number(tabIdx);
       if (idx >= 0 && idx <= 3) {
         state.activeTab = idx;
-        window.SoundEngine?.playButtonClick?.();
+        window.SoundEngine?.playClick?.();
         updateDom();
       }
     },
@@ -1320,9 +1320,9 @@
         const cur = state.exSteps[activeTab] || 0;
         if (cur < example.totalSteps - 1) {
           state.exSteps[activeTab] = cur + 1;
-          window.SoundEngine?.playButtonClick?.();
+          window.SoundEngine?.playClick?.();
           if (cur + 1 === example.totalSteps - 1) {
-            window.SoundEngine?.playQuizCorrect?.();
+            window.SoundEngine?.playSuccess?.();
           }
           updateDom();
         }
@@ -1335,7 +1335,7 @@
         const cur = state.exSteps[activeTab] || 0;
         if (cur > 0) {
           state.exSteps[activeTab] = cur - 1;
-          window.SoundEngine?.playButtonClick?.();
+          window.SoundEngine?.playClick?.();
           updateDom();
         }
       }
@@ -1348,7 +1348,7 @@
         const target = Number(stepIdx);
         if (target >= 0 && target < example.totalSteps) {
           state.exSteps[activeTab] = target;
-          window.SoundEngine?.playButtonClick?.();
+          window.SoundEngine?.playClick?.();
           updateDom();
         }
       }
@@ -1356,7 +1356,7 @@
 
     setCustomBarcode(code) {
       state.customInput = String(code || "").replace(/\D/g, "").slice(0, 13);
-      window.SoundEngine?.playButtonClick?.();
+      window.SoundEngine?.playClick?.();
       updateDom();
     },
 
@@ -1372,7 +1372,7 @@
         rand += Math.floor(Math.random() * 10);
       }
       state.customInput = rand;
-      window.SoundEngine?.playButtonClick?.();
+      window.SoundEngine?.playClick?.();
       updateDom();
     }
   };

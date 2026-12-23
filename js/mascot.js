@@ -9,22 +9,22 @@
 
   const POSES = {
     // Chibi Vocational Boy Mascot Set (5 Poses)
-    keyboard: "images/mascot/mascot-keyboard.png",
-    scanner: "images/mascot/mascot-scanner.png",
-    cheer: "images/mascot/mascot-cheer.png",
-    study: "images/mascot/mascot-study.png",
-    cert: "images/mascot/mascot-cert.png",
+    keyboard: "images/mascot/mascot-keyboard.webp",
+    scanner: "images/mascot/mascot-scanner.webp",
+    cheer: "images/mascot/mascot-cheer.webp",
+    study: "images/mascot/mascot-study.webp",
+    cert: "images/mascot/mascot-cert.webp",
 
     // Pixel-Art Golden Star Character Sheet Set (9 Poses)
-    starSmile: "images/mascot/star-1-smile.png",
-    starLook: "images/mascot/star-2-look.png",
-    starBack: "images/mascot/star-3-back.png",
-    starWave: "images/mascot/star-4-wave.png",
-    starExcited: "images/mascot/star-5-excited.png",
-    starShy: "images/mascot/star-6-shy.png",
-    starIdea: "images/mascot/star-7-idea.png",
-    starSleep: "images/mascot/star-8-sleep.png",
-    starCongrats: "images/mascot/star-9-congrats.png"
+    starSmile: "images/mascot/star-1-smile.webp",
+    starLook: "images/mascot/star-2-look.webp",
+    starBack: "images/mascot/star-3-back.webp",
+    starWave: "images/mascot/star-4-wave.webp",
+    starExcited: "images/mascot/star-5-excited.webp",
+    starShy: "images/mascot/star-6-shy.webp",
+    starIdea: "images/mascot/star-7-idea.webp",
+    starSleep: "images/mascot/star-8-sleep.webp",
+    starCongrats: "images/mascot/star-9-congrats.webp"
   };
 
   const FALLBACK_ROTATION_ORDER = [
@@ -43,16 +43,6 @@
     "cert",
     "starCongrats"
   ];
-
-  const AMBIENT_ROUTE_SETS = {
-    auth: ["starWave", "starSmile", "starExcited", "starIdea"],
-    home: ["starWave", "starIdea", "starExcited", "starLook"],
-    lessons: ["starWave", "starSmile", "starLook", "starSleep"],
-    reader: ["starSmile", "starShy", "starWave", "starLook"],
-    quiz: ["starWave", "starSmile", "starLook", "starBack"],
-    progress: ["starWave", "starSmile", "starExcited", "starLook"],
-    creator: ["starSmile", "starWave", "starIdea", "starLook"]
-  };
 
   const INTERACTIVE_TIPS = [
     {
@@ -146,13 +136,14 @@
   let tipCursor = 0;
   let bubbleDismissed = false;
   let autoCollapseTimer = null;
-  let lastAuthHidden = null;
+  let lastRouteSignature = "";
+  let pendingSyncRaf = 0;
 
   function isReducedMotion() {
-    return (
-      document.documentElement.getAttribute("data-motion") === "reduced" ||
-      (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-    );
+    const attr = document.documentElement.getAttribute("data-motion");
+    if (attr === "reduced") return true;
+    if (attr === "full") return false;
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   }
 
   function normalizeMascotSrc(src) {
@@ -214,31 +205,6 @@
     return preferredSrc;
   }
 
-  function syncAmbientMascots(routeKey, extraUsedSet) {
-    const ambientEls = [
-      document.getElementById("ambient-mascot-1"),
-      document.getElementById("ambient-mascot-2"),
-      document.getElementById("ambient-mascot-3"),
-      document.getElementById("ambient-mascot-4")
-    ].filter(Boolean);
-
-    if (ambientEls.length === 0) return;
-
-    const desiredPoses = AMBIENT_ROUTE_SETS[routeKey] || AMBIENT_ROUTE_SETS.home;
-    const used = extraUsedSet
-      ? new Set(extraUsedSet)
-      : collectVisibleMascotSet(ambientEls);
-
-    ambientEls.forEach((imgEl, idx) => {
-      const poseKey = desiredPoses[idx] || FALLBACK_ROTATION_ORDER[idx];
-      const chosenSrc = pickNonDuplicateSrc(poseKey, used);
-      used.add(chosenSrc);
-      if (normalizeMascotSrc(imgEl.getAttribute("src") || "") !== chosenSrc) {
-        imgEl.setAttribute("src", chosenSrc);
-      }
-    });
-  }
-
   function loadBubblePref() {
     try {
       bubbleDismissed = sessionStorage.getItem("cdti_mascot_bubble_hidden") === "1";
@@ -279,48 +245,35 @@
     const imgEl = document.getElementById("mascot-companion-img");
     const textEl = document.getElementById("mascot-companion-text");
     const bubbleEl = document.getElementById("mascot-companion-bubble");
-    const ambientEls = [
-      document.getElementById("ambient-mascot-1"),
-      document.getElementById("ambient-mascot-2"),
-      document.getElementById("ambient-mascot-3"),
-      document.getElementById("ambient-mascot-4")
-    ].filter(Boolean);
 
-    // 1. Gather inline mascots currently visible on screen (excluding companion + ambient)
-    const usedInline = collectVisibleMascotSet([imgEl, ...ambientEls]);
+    if (!root || !imgEl || !textEl || !bubbleEl) return;
+
+    // 1. Gather inline mascots currently visible on screen (excluding companion)
+    const usedInline = collectVisibleMascotSet([imgEl]);
 
     // 2. Pick non-duplicate companion pose
-    if (root && imgEl && textEl && bubbleEl) {
-      const nextSrc = pickNonDuplicateSrc(cfg.pose, usedInline);
-      if (isElementRenderedVisible(root)) {
-        usedInline.add(nextSrc);
-      }
-      if (normalizeMascotSrc(imgEl.getAttribute("src") || "") !== nextSrc) {
-        imgEl.setAttribute("src", nextSrc);
-      }
-      textEl.textContent = options.customText || cfg.text;
+    const nextSrc = pickNonDuplicateSrc(cfg.pose, usedInline);
+    if (normalizeMascotSrc(imgEl.getAttribute("src") || "") !== nextSrc) {
+      imgEl.setAttribute("src", nextSrc);
+    }
+    textEl.textContent = options.customText || cfg.text;
 
-      if (options.forceShowBubble || (!bubbleDismissed && options.showBubble !== false)) {
-        bubbleEl.classList.remove("is-collapsed");
-        scheduleBubbleAutoTuck(options.durationMs || 4600);
-      } else {
-        bubbleEl.classList.add("is-collapsed");
-      }
-
-      if (options.bounce !== false) {
-        bounceAvatar(imgEl);
-      }
+    if (options.forceShowBubble || (!bubbleDismissed && options.showBubble !== false)) {
+      bubbleEl.classList.remove("is-collapsed");
+      scheduleBubbleAutoTuck(options.durationMs || 4600);
+    } else {
+      bubbleEl.classList.add("is-collapsed");
     }
 
-    // 3. Sync wide-margin ambient mascots with zero overlap against inline + companion
-    syncAmbientMascots(cfg.ambientRoute || "home", usedInline);
+    if (options.bounce !== false) {
+      bounceAvatar(imgEl);
+    }
   }
 
-  function syncFromDomRoute() {
+  function detectDomRouteState() {
     const authScreen = document.getElementById("auth-screen");
     if (authScreen && !authScreen.classList.contains("hidden")) {
-      setState("auth", { bounce: false });
-      return;
+      return "auth";
     }
 
     const viewHome = document.getElementById("view-home");
@@ -329,26 +282,48 @@
     const viewCreator = document.getElementById("view-creator");
 
     if (viewCreator && !viewCreator.classList.contains("hidden")) {
-      setState("creator", { bounce: false });
-    } else if (viewProgress && !viewProgress.classList.contains("hidden")) {
-      setState("progress", { bounce: false });
-    } else if (viewLessons && !viewLessons.classList.contains("hidden")) {
+      return "creator";
+    }
+    if (viewProgress && !viewProgress.classList.contains("hidden")) {
+      return "progress";
+    }
+    if (viewLessons && !viewLessons.classList.contains("hidden")) {
       const ws = document.getElementById("lesson-workspace");
       if (ws && !ws.classList.contains("hidden")) {
         if (ws.querySelector(".quiz-result-card")) {
           const passed = Boolean(ws.querySelector(".quiz-result-card .status-pill.is-pass"));
-          setState(passed ? "quiz_pass" : "quiz_retry", { bounce: false });
-        } else if (ws.querySelector(".quiz-cockpit-shell") || ws.querySelector(".quiz-countdown-card")) {
-          setState("quiz", { bounce: false });
-        } else {
-          setState("reader", { bounce: false });
+          return passed ? "quiz_pass" : "quiz_retry";
         }
-      } else {
-        setState("lessons", { bounce: false });
+        if (ws.querySelector(".quiz-cockpit-shell") || ws.querySelector(".quiz-countdown-card")) {
+          return "quiz";
+        }
+        return "reader";
       }
-    } else if (viewHome && !viewHome.classList.contains("hidden")) {
-      setState("home", { bounce: false });
+      return "lessons";
     }
+    if (viewHome && !viewHome.classList.contains("hidden")) {
+      return "home";
+    }
+    return "";
+  }
+
+  function syncFromDomRoute(force = false) {
+    const nextRoute = detectDomRouteState();
+    if (!nextRoute) return;
+    const certModal = document.getElementById("cert-preview-modal");
+    const certOpen = Boolean(certModal && !certModal.classList.contains("hidden"));
+    const signature = `${nextRoute}|${certOpen ? "1" : "0"}`;
+    if (!force && signature === lastRouteSignature) return;
+    lastRouteSignature = signature;
+    setState(nextRoute, { bounce: false });
+  }
+
+  function scheduleRouteSync() {
+    if (pendingSyncRaf) return;
+    pendingSyncRaf = window.requestAnimationFrame(() => {
+      pendingSyncRaf = 0;
+      syncFromDomRoute(false);
+    });
   }
 
   function initCompanion() {
@@ -408,15 +383,8 @@
       });
     }
 
-    const authEl = document.getElementById("auth-screen");
-    lastAuthHidden = authEl ? authEl.classList.contains("hidden") : false;
-
     const observer = new MutationObserver(() => {
-      const nowAuthHidden = authEl ? authEl.classList.contains("hidden") : false;
-      if (nowAuthHidden !== lastAuthHidden) {
-        lastAuthHidden = nowAuthHidden;
-      }
-      syncFromDomRoute();
+      scheduleRouteSync();
     });
 
     [
@@ -438,11 +406,11 @@
         "[data-nav-view], [data-module-filter], [data-open-unit], [data-enter-unit], [data-start-unit-quiz], #btn-back-to-directory, #tab-switch-reader, #tab-switch-quiz, #logout-btn"
       );
       if (navTrigger) {
-        setTimeout(syncFromDomRoute, 90);
+        setTimeout(() => syncFromDomRoute(false), 90);
       }
     });
 
-    syncFromDomRoute();
+    syncFromDomRoute(true);
   }
 
   function getPoseForModule(moduleId) {

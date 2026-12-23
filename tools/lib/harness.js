@@ -26,6 +26,8 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8"
@@ -158,6 +160,8 @@ async function launch(options = {}) {
   await send("Network.setBlockedURLs", { urls: ["*script.google.com*", "*script.googleusercontent.com*"] });
   await send("Page.addScriptToEvaluateOnNewDocument", { source: SANDBOX_SCRIPT });
 
+  let currentMobile = Boolean(options.mobile);
+
   const page = {
     baseUrl: `http://127.0.0.1:${port}`,
     errors,
@@ -166,11 +170,12 @@ async function launch(options = {}) {
     send,
 
     async setViewport(w, h, mobile = false) {
+      currentMobile = Boolean(mobile);
       await send("Emulation.setDeviceMetricsOverride", {
         width: w,
         height: h,
         deviceScaleFactor: 1,
-        mobile
+        mobile: currentMobile
       });
     },
 
@@ -224,7 +229,7 @@ async function launch(options = {}) {
             width: vp.clientWidth,
             height: fullH,
             deviceScaleFactor: 1,
-            mobile: Boolean(options.mobile)
+            mobile: currentMobile
           });
           await sleep(350);
         }
@@ -235,7 +240,7 @@ async function launch(options = {}) {
           width: restore.width,
           height: restore.height,
           deviceScaleFactor: 1,
-          mobile: Boolean(options.mobile)
+          mobile: currentMobile
         });
       }
       fs.mkdirSync(path.dirname(file), { recursive: true });

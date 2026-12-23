@@ -85,15 +85,37 @@ function missingImages() {
   const out = [];
   for (const f of FILES.slice(1)) {
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
-    for (const m of src.match(/images\/[A-Za-z0-9_\-./]+\.(?:jpg|png|svg)/g) || []) {
+    for (const m of src.match(/images\/[A-Za-z0-9_\-./]+\.(?:jpg|jpeg|png|svg|webp)/g) || []) {
       if (!fs.existsSync(path.join(ROOT, m))) out.push(m);
     }
   }
   return [...new Set(out)];
 }
 
+function validateQuizSchemas() {
+  const w = load();
+  const data = w.CURRICULUM_DATA || {};
+  const errs = [];
+  for (const key of Object.keys(data).sort((a, b) => Number(a) - Number(b))) {
+    const quiz = (data[key] && data[key].quiz) || [];
+    const seenIds = new Set();
+    quiz.forEach((q, idx) => {
+      const prefix = `unit ${key} quiz[${idx}]`;
+      if (typeof q.id !== "number" || !Number.isFinite(q.id)) errs.push(`${prefix}: missing numeric id`);
+      else if (seenIds.has(q.id)) errs.push(`${prefix}: duplicate id ${q.id}`);
+      else seenIds.add(q.id);
+      if (!q.q || !String(q.q).trim()) errs.push(`${prefix}: empty question`);
+      if (!Array.isArray(q.choices) || q.choices.length !== 4) errs.push(`${prefix}: choices length must be 4`);
+      if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer > 3) errs.push(`${prefix}: invalid answer ${q.answer}`);
+      if (!q.explanation || !String(q.explanation).trim()) errs.push(`${prefix}: empty explanation`);
+    });
+  }
+  return errs;
+}
+
 const snap = snapshot();
 const missing = missingImages();
+const schemaErrs = validateQuizSchemas();
 
 if (process.argv.includes("--write")) {
   fs.writeFileSync(BASELINE, JSON.stringify(snap, null, 2) + "\n");
@@ -117,6 +139,7 @@ for (const k of Object.keys(base.units)) {
   for (const f of Object.keys(base.units[k])) cmp(`unit ${k}.${f}`, base.units[k][f], snap.units[k][f]);
 }
 for (const m of missing) problems.push(`missing image: ${m}`);
+for (const e of schemaErrs) problems.push(`quiz schema: ${e}`);
 
 if (problems.length) {
   console.log("CONTENT CHECK FAILED");

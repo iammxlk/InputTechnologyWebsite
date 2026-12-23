@@ -188,8 +188,7 @@
 }
 
 /* ---------- 5. เมนู: แคปซูลเลื่อนตามหน้าที่เลือก ---------- */
-.nav-links,
-.mobile-nav-bar {
+.nav-links {
   position: relative;
 }
 

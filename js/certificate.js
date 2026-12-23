@@ -378,12 +378,30 @@
     ctx.restore();
   }
 
+  const canvasRenderSeq = new WeakMap();
+
   /**
    * วาดใบเกียรติบัตรลงบน <canvas> ความละเอียดสูง (1600 x 1131 px อัตราส่วน A4 แนวนอน)
    * สไตล์ Editorial Asymmetric "Prismatic Signal" ไม่มีโลโก้โรงเรียน แต่คงข้อความครบทุกบรรทัด
    */
   async function renderCertificateCanvas(canvas, user, isPreview = false) {
     if (!canvas) return;
+
+    const studentName = (user && user.full_name) || "ชื่อ-นามสกุลผู้เรียน";
+    const studentId = (user && user.student_id) || "67201010XX";
+    const passedUnits = user ? Number(user.passed_units_count || 0) : 0;
+    const totalScore = user ? Number(user.total_quiz_score || 0) : 0;
+    const totalTimeSec = user ? Number(user.total_time_sec || 0) : 0;
+    const certIssued = (user && user.cert_issued_at) || "";
+
+    // ข้ามการวาดซ้ำเมื่อข้อมูลบนเกียรติบัตรเดิมทุกค่าและผืนผ้าใบถูกวาดแล้ว
+    const cacheKey = `${studentId}|${studentName}|${passedUnits}|${totalScore}|${totalTimeSec}|${certIssued}|${isPreview ? 1 : 0}`;
+    if (canvas.dataset && canvas.dataset.certKey === cacheKey && canvas.width === 1600 && canvas.height === 1131) {
+      return;
+    }
+
+    const seq = (canvasRenderSeq.get(canvas) || 0) + 1;
+    canvasRenderSeq.set(canvas, seq);
 
     if (document.fonts) {
       try {
@@ -400,6 +418,13 @@
       }
     }
 
+    // ยกเลิกถ้ามีคำสั่งวาดใหม่แทรกเข้ามา หรือผู้ใช้สลับ/ออกจากระบบระหว่างรอฟอนต์
+    if (canvasRenderSeq.get(canvas) !== seq) return;
+    if (isPreview && user && user.student_id && window.AuthManager?.getCurrentUser) {
+      const cur = window.AuthManager.getCurrentUser();
+      if (!cur || String(cur.student_id) !== String(user.student_id)) return;
+    }
+
     const W = 1600;
     const H = 1131;
     const SPINE_W = 424;
@@ -411,13 +436,9 @@
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    const studentName = (user && user.full_name) || "ชื่อ-นามสกุลผู้เรียน";
-    const studentId = (user && user.student_id) || "67201010XX";
-    const passedUnits = user ? Number(user.passed_units_count || 0) : 0;
-    const totalScore = user ? Number(user.total_quiz_score || 0) : 0;
-    const totalTime = window.AppUtils.formatDuration(user ? user.total_time_sec : 0);
+    const totalTime = window.AppUtils.formatDuration(totalTimeSec);
     const issueDateText = window.AppUtils.formatThaiDate(
-      user && user.cert_issued_at ? user.cert_issued_at : new Date().toISOString()
+      certIssued || new Date().toISOString()
     );
 
     // =========================================================================
@@ -829,6 +850,10 @@
     ctx.fillStyle = "#5C586E";
     ctx.font = "400 18px 'IBM Plex Sans Thai', sans-serif";
     drawCenteredText(ctx, "ผู้สอนประจำรายวิชา 21901-2017", sigCenterX, sigLineY + 72, 340);
+
+    if (canvas.dataset) {
+      canvas.dataset.certKey = cacheKey;
+    }
   }
 
   /**
@@ -848,14 +873,19 @@
       return;
     }
 
+    const ownerId = user.student_id;
     isDownloadingCertificate = true;
     window.MotionEngine?.startTopLoader();
     try {
       let claimRes = null;
       try {
-        claimRes = await window.BackendAPI.claimCertificate(user.student_id);
+        claimRes = await window.BackendAPI.claimCertificate(ownerId);
       } catch (e) {
         // เครือข่ายขัดข้อง: อนุญาตให้ดาวน์โหลดจากข้อมูลที่ยืนยันแล้วในเซสชัน
+      }
+      const activeUser = window.AuthManager?.getCurrentUser();
+      if (!activeUser || String(activeUser.student_id) !== String(ownerId)) {
+        return;
       }
       if (claimRes && claimRes.ok && claimRes.user) {
         window.AuthManager.updateSessionData(claimRes.user, null, { silent: true });
@@ -865,7 +895,8 @@
         return;
       }
 
-      const latestUser = window.AuthManager.getCurrentUser() || user;
+      const latestUser = window.AuthManager.getCurrentUser();
+      if (!latestUser || String(latestUser.student_id) !== String(ownerId)) return;
       const exportCanvas = document.createElement("canvas");
       await renderCertificateCanvas(exportCanvas, latestUser, false);
 

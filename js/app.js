@@ -12,8 +12,8 @@
 
   let activeView = "home";
   let selectedUnitNo = 1;
-  let lessonsModuleFilter = "all";
   let progressStatusFilter = "all";
+  let scannerInitialized = false;
 
   /* ==========================================================================
      1. ROUTING & NAVIGATION
@@ -32,7 +32,8 @@
     if (target !== "lessons") {
       window.LearningEngine?.abandonActiveQuiz?.();
       window.LearningEngine?.stopActiveTimer();
-      document.body.classList.remove("is-reader-open", "is-drawer-open");
+      window.LearningEngine?.closeTocDrawer?.(false);
+      document.body.classList.remove("is-reader-open");
     }
     activeView = target;
 
@@ -88,7 +89,6 @@
       return;
     }
     selectedUnitNo = targetNo;
-    lessonsModuleFilter = "all";
     switchView("lessons", {
       unitNo: selectedUnitNo,
       openReaderUnit: selectedUnitNo,
@@ -111,8 +111,10 @@
   function getNextRecommendedUnitNo(unitMap) {
     const unlockedUnits = CFG.UNITS_METADATA.filter((u) => !window.AppUtils?.isUnitLocked?.(u.no));
     for (const u of unlockedUnits) {
-      const rec = unitMap[u.no];
-      if (!rec || !rec.is_passed) {
+      const passed = window.AppUtils?.getUnitState
+        ? window.AppUtils.getUnitState(u.no, unitMap).passed
+        : Boolean(unitMap[u.no] && unitMap[u.no].is_passed);
+      if (!passed) {
         return u.no;
       }
     }
@@ -170,19 +172,24 @@
       const labelEl = continueBtn.querySelector("[data-label]") || continueBtn;
       const unlockedUnits = CFG.UNITS_METADATA.filter((u) => !window.AppUtils?.isUnitLocked?.(u.no));
       const firstLocked = CFG.UNITS_METADATA.find((u) => window.AppUtils?.isUnitLocked?.(u.no));
-      const allUnlockedPassed = unlockedUnits.every((u) => Boolean(unitMap[u.no]?.is_passed));
+      const allUnlockedPassed = unlockedUnits.every((u) =>
+        window.AppUtils?.getUnitState
+          ? window.AppUtils.getUnitState(u.no, unitMap).passed
+          : Boolean(unitMap[u.no]?.is_passed)
+      );
+      const firstUnlockedNo = unlockedUnits.length ? unlockedUnits[0].no : 1;
       const nextDisplayNo = window.AppUtils?.getUnitDisplayNo
         ? window.AppUtils.getUnitDisplayNo(nextMeta)
         : nextMeta.no;
       if (user.passed_units_count >= CFG.TOTAL_UNITS) {
         labelEl.textContent = "ทบทวนบทเรียนทั้ง 16 หน่วย";
-        continueBtn.onclick = () => openUnitInLessons(1);
+        continueBtn.onclick = () => openUnitInLessons(firstUnlockedNo);
       } else if (allUnlockedPassed && firstLocked) {
         const nextLockDisp = window.AppUtils?.getUnitDisplayNo
           ? window.AppUtils.getUnitDisplayNo(firstLocked)
           : firstLocked.no;
         labelEl.textContent = `ทบทวนบทเรียนที่เปิดแล้ว (รอเปิดหน่วยที่ ${nextLockDisp})`;
-        continueBtn.onclick = () => openUnitInLessons(1);
+        continueBtn.onclick = () => openUnitInLessons(firstUnlockedNo);
       } else {
         labelEl.textContent = `เริ่มเรียนหน่วยที่ ${nextDisplayNo}: ${nextMeta.title}`;
         continueBtn.onclick = () => openUnitInLessons(nextMeta.no);
@@ -232,8 +239,8 @@
           0
         );
         const passedInMod = modUnits.reduce((sum, u) => {
-          const weight = window.AppUtils?.getUnitSyncNos ? window.AppUtils.getUnitSyncNos(u).length : 1;
-          return sum + (unitMap[u.no]?.is_passed ? weight : 0);
+          const syncNos = window.AppUtils?.getUnitSyncNos ? window.AppUtils.getUnitSyncNos(u) : [u.no];
+          return sum + syncNos.reduce((s, n) => s + (unitMap[n]?.is_passed ? 1 : 0), 0);
         }, 0);
         const cardsHtml = modUnits
           .map((u) => window.AppUtils.renderLessonCard(u, unitMap, { mode: "home" }))
@@ -255,8 +262,11 @@
           </section>
         `;
       }).join("");
-      window.GlassGrid?.refresh();
       window.UiFx?.playHomeIntro();
+      if (!scannerInitialized) {
+        scannerInitialized = true;
+        setScannerMode("laser", false);
+      }
     }
   }
 
@@ -378,7 +388,7 @@
 
     // 3. Filter Pills Counts
     const totalCardsCount = CFG.UNITS_METADATA.length;
-    const passedCardsCount = CFG.UNITS_METADATA.filter((u) => Boolean(unitMap[u.no] && unitMap[u.no].is_passed)).length;
+    const passedCardsCount = CFG.UNITS_METADATA.filter((u) => window.AppUtils.getUnitState(u.no, unitMap).passed).length;
     const pendingCardsCount = Math.max(0, totalCardsCount - passedCardsCount);
     document.querySelectorAll("[data-progress-filter]").forEach((btn) => {
       const f = btn.getAttribute("data-progress-filter");
@@ -392,7 +402,7 @@
     const tbody = document.getElementById("progress-units-tbody");
     if (tbody) {
       const filtered = CFG.UNITS_METADATA.filter((u) => {
-        const passed = Boolean(unitMap[u.no] && unitMap[u.no].is_passed);
+        const passed = window.AppUtils.getUnitState(u.no, unitMap).passed;
         if (progressStatusFilter === "passed") return passed;
         if (progressStatusFilter === "pending") return !passed;
         return true;
@@ -413,12 +423,13 @@
       } else {
         tbody.innerHTML = filtered
           .map((u) => {
-            const prog = unitMap[u.no] || {};
-            const isLocked = Boolean(window.AppUtils?.isUnitLocked?.(u.no));
-            const isPassed = Boolean(prog.is_passed);
-            const isRead = Boolean(prog.is_content_read);
+            const st = window.AppUtils.getUnitState(u.no, unitMap);
+            const prog = st.prog || {};
+            const isLocked = st.locked;
+            const isPassed = st.passed;
+            const isRead = st.contentRead;
             const stepsDone = Number(prog.steps_completed || 0);
-            const attempts = Number(prog.attempts_count || 0);
+            const attempts = st.attempts;
             const bestScore = Number(prog.best_quiz_score || 0);
             const bestTime = Number(prog.best_quiz_time_sec || 0);
 
@@ -603,33 +614,14 @@
         const text = copyBtn.getAttribute("data-copy-text") || "";
         const label = copyBtn.getAttribute("data-copy-label") || "ข้อมูล";
         if (!text) return;
-        const done = () => {
-          window.SoundEngine?.playPop?.();
-          window.AppUtils?.showToast(`คัดลอก${label} (${text}) เรียบร้อยแล้ว`, "success");
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(done).catch(() => {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            ta.style.position = "fixed";
-            ta.style.opacity = "0";
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand("copy"); } catch (err) {}
-            ta.remove();
-            done();
-          });
-        } else {
-          const ta = document.createElement("textarea");
-          ta.value = text;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          try { document.execCommand("copy"); } catch (err) {}
-          ta.remove();
-          done();
-        }
+        window.AppUtils?.copyText?.(text).then((ok) => {
+          if (ok) {
+            window.SoundEngine?.playPop?.();
+            window.AppUtils?.showToast(`คัดลอก${label} (${text}) เรียบร้อยแล้ว`, "success");
+          } else {
+            window.AppUtils?.showToast(`ไม่สามารถคัดลอก${label}ได้`, "warn");
+          }
+        });
         return;
       }
     });
@@ -690,6 +682,7 @@
         return;
       }
 
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
       if (tag === "input" || tag === "textarea" || tag === "select" || e.target?.isContentEditable) {
         return;
@@ -714,54 +707,10 @@
      ========================================================================== */
 
   const SCANNER_PRESETS = {
-    laser: {
-      id: "laser",
-      badge: "650nm RED LASER",
-      fpsBadge: "OPTICAL 60FPS",
-      sensorTitle: "650nm Laser Photodiode",
-      adcTitle: "Light/Dark Pulse to Binary",
-      busTitle: "USB-HID Barcode Stream",
-      latency: "1.2ms",
-      raw: "REFLECTANCE_PULSE: [1,0,1,1,0,0,1,0] @ 650nm RED BEAM",
-      bin: "UPC-A: 885012345678  |  MOD10 CHECK_DIGIT: 8 [VALID]",
-      out: "ยิงสแกนแถบรหัสแท่ง 1 มิติสำเร็จ: แปลงแถบสว่าง-มืดเป็นชุดรหัสตัวเลขส่งเข้าบัสระบบทันที"
-    },
-    qr: {
-      id: "qr",
-      badge: "2D CMOS IMAGER",
-      fpsBadge: "MATRIX 30FPS",
-      sensorTitle: "CMOS Matrix Sensor (2D)",
-      adcTitle: "Finder Reticle & RS-ECC",
-      busTitle: "Payload Byte Matrix Buffer",
-      latency: "2.8ms",
-      raw: "FINDER_DETECT(3/3) -> TIMING_ALIGN(OK) -> MASK_PATTERN(010)",
-      bin: "PAYLOAD: https://cdti.ac.th/course/21901-2017  |  ECC: Level-H (30%)",
-      out: "จับภาพรหัสสองมิติ 33x33 โมดูลและกู้คืนความผิดพลาดด้วย Reed-Solomon สำเร็จ 100%"
-    },
-    rfid: {
-      id: "rfid",
-      badge: "13.56MHz INDUCTION",
-      fpsBadge: "WIRELESS FIELD",
-      sensorTitle: "Copper Coil Antenna",
-      adcTitle: "Backscatter Demodulation",
-      busTitle: "Wiegand / SPI Buffer",
-      latency: "0.8ms",
-      raw: "EM_INDUCTION_13.56MHz -> LOAD_MODULATION -> ANTI_COLLISION(OK)",
-      bin: "EPC_UID: 04:A2:9C:81:F0:22:80  |  AUTH_TOKEN: SHA256_PASS",
-      out: "เหนี่ยวนำสนามแม่เหล็กไฟฟ้าไร้สาย สแกนสมาร์ตการ์ดผ่านอากาศโดยไม่ต้องสัมผัสพื้นผิว"
-    },
-    bio: {
-      id: "bio",
-      badge: "CAPACITIVE MESH",
-      fpsBadge: "508 DPI HIGH-RES",
-      sensorTitle: "Capacitive Ridge Array",
-      adcTitle: "Minutiae Vector Coordinates",
-      busTitle: "Secure Enclave Template",
-      latency: "4.1ms",
-      raw: "RIDGE_COUNT: 48  |  BIFURCATIONS: 14  |  ENDINGS: 22",
-      bin: "MINUTIAE_HASH: 7a8f9c1b3e4d5678  |  MATCH_SCORE: 99.6%",
-      out: "ประมวลผลจุดแยกและจุดสิ้นสุดของลายนิ้วมือ แปลงเป็นเวกเตอร์ไบโอเมตริกยืนยันตัวตนสำเร็จ"
-    }
+    laser: { id: "laser", fpsBadge: "OPTICAL 60FPS" },
+    qr: { id: "qr", fpsBadge: "MATRIX 30FPS" },
+    rfid: { id: "rfid", fpsBadge: "WIRELESS FIELD" },
+    bio: { id: "bio", fpsBadge: "508 DPI HIGH-RES" }
   };
 
   let activeScannerMode = "laser";
@@ -784,43 +733,20 @@
     const targetItem = document.getElementById(`target-view-${mode}`);
     if (targetItem) targetItem.classList.add("is-active");
 
-    // Update laser beam color/glow
-    const beam = document.getElementById("cyber-laser-beam");
-    if (beam) {
-      beam.classList.remove("is-beaming");
-      void beam.offsetWidth;
-      beam.classList.add("is-beaming");
-    }
-
-    // Update Telemetry & Pipeline nodes
     const fpsBadge = document.getElementById("scanner-fps-badge");
-    const latBadge = document.getElementById("scanner-latency-badge");
-    const sensorNode = document.getElementById("p-sensor-type");
-    const adcNode = document.getElementById("p-adc-type");
-    const busNode = document.getElementById("p-bus-type");
-    const rawEl = document.getElementById("scanner-stream-raw");
-    const binEl = document.getElementById("scanner-stream-binary");
-    const outEl = document.getElementById("scanner-stream-output");
-
     if (fpsBadge) fpsBadge.textContent = preset.fpsBadge;
-    if (latBadge) latBadge.textContent = `LATENCY: ${preset.latency}`;
-    if (sensorNode) sensorNode.textContent = preset.sensorTitle;
-    if (adcNode) adcNode.textContent = preset.adcTitle;
-    if (busNode) busNode.textContent = preset.busTitle;
-    if (rawEl) rawEl.textContent = preset.raw;
-    if (binEl) binEl.textContent = preset.bin;
-    if (outEl) outEl.textContent = preset.out;
+
+    // Batch class removals -> single reflow -> class re-additions (no double layout thrashing)
+    const beam = document.getElementById("cyber-laser-beam");
+    const frame = document.getElementById("scanner-target-frame");
+    if (beam) beam.classList.remove("is-beaming");
+    if (frame) frame.classList.remove("is-scanning-pulse");
+    if (beam) void beam.offsetWidth;
+    if (beam) beam.classList.add("is-beaming");
+    if (frame) frame.classList.add("is-scanning-pulse");
 
     if (triggerBeep && window.SoundEngine) {
       window.SoundEngine.playLaserScan?.();
-    }
-
-    // Flash chamber frame
-    const frame = document.getElementById("scanner-target-frame");
-    if (frame) {
-      frame.classList.remove("is-scanning-pulse");
-      void frame.offsetWidth;
-      frame.classList.add("is-scanning-pulse");
     }
   }
 
@@ -839,8 +765,6 @@
     if (loggedIn) {
       switchView("home", { scrollTop: false });
     }
-    // Initialize default scanner state
-    setScannerMode("laser", false);
   }
 
   window.AppController = {
@@ -854,5 +778,9 @@
     getSelectedUnitNo: () => selectedUnitNo
   };
 
-  document.addEventListener("DOMContentLoaded", bootstrap);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bootstrap);
+  } else {
+    bootstrap();
+  }
 })();

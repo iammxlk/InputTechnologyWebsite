@@ -214,9 +214,13 @@ window.AppUtils = {
       initials = parts[0].slice(0, 2).toUpperCase();
     }
 
+    const safeInitials = window.AppUtils && window.AppUtils.escapeHtml
+      ? window.AppUtils.escapeHtml(initials)
+      : String(initials).replace(/[&<>"']/g, "");
+
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
       <rect width="128" height="128" rx="64" fill="#E9DDFB"/>
-      <text x="64" y="74" text-anchor="middle" font-family="'IBM Plex Sans Thai', sans-serif" font-size="40" font-weight="600" fill="#5B1FC4">${initials}</text>
+      <text x="64" y="74" text-anchor="middle" font-family="'IBM Plex Sans Thai', sans-serif" font-size="40" font-weight="600" fill="#5B1FC4">${safeInitials}</text>
     </svg>`;
     return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
   },
@@ -266,5 +270,31 @@ window.AppUtils = {
       item.style.transform = "translateY(6px)";
       setTimeout(() => item.remove(), 220);
     }, 3400);
+  },
+
+  copyText(text) {
+    const str = String(text == null ? "" : text);
+    if (!str) return Promise.resolve(false);
+    const fallback = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return Boolean(ok);
+      } catch (e) {
+        return false;
+      }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(str).then(() => true).catch(() => fallback());
+    }
+    return Promise.resolve(fallback());
   }
 };

@@ -20,10 +20,10 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
 
-  <link rel="stylesheet" href="css/tokens.css?v=5.9" />
-  <link rel="stylesheet" href="css/base.css?v=5.9" />
-  <link rel="stylesheet" href="css/layout.css?v=5.9" />
-  <link rel="stylesheet" href="css/admin.css?v=1.2" />
+  <link rel="stylesheet" href="css/tokens.css?v=6.5" />
+  <link rel="stylesheet" href="css/base.css?v=6.5" />
+  <link rel="stylesheet" href="css/layout.css?v=6.5" />
+  <link rel="stylesheet" href="css/admin.css?v=1.4" />
 
   <!-- กำหนดธีมและโหมดการเคลื่อนไหวก่อนวาดหน้า เพื่อไม่ให้สีแฟลช -->
   <script>
@@ -627,9 +627,9 @@
                 <span class="admin-matrix-key is-reading">กำลังอ่าน</span>
                 <span class="admin-matrix-key">ยังไม่เริ่ม</span>
               </div>
-              <label class="admin-check-toggle">
+              <label id="admin-matrix-hide-locked-wrap" class="admin-check-toggle">
                 <input id="admin-matrix-hide-locked" type="checkbox" checked />
-                <span>ซ่อนหน่วยที่ล็อก (9, 10, 14-16)</span>
+                <span id="admin-matrix-hide-locked-label">ซ่อนหน่วยที่ล็อก</span>
               </label>
             </div>
           </div>
@@ -750,6 +750,9 @@
                 <option value="ADMIN_RESET_PASS">แอดมินรีเซ็ตรหัสผ่าน</option>
                 <option value="ADMIN_UPDATE_USER">แอดมินแก้ไขชื่อผู้เรียน</option>
                 <option value="ADMIN_RESET_PROGRESS">แอดมินรีเซ็ตความคืบหน้า</option>
+                <option value="ADMIN_DELETE_USER">แอดมินลบบัญชีผู้เรียน</option>
+                <option value="ADMIN_LOGIN">ผู้สอนเข้าสู่ระบบ</option>
+                <option value="ADMIN_PASS_CHANGE">ผู้สอนเปลี่ยนรหัสผ่าน</option>
               </select>
             </div>
           </div>
@@ -1019,12 +1022,12 @@
   <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Scripts (ใช้ระบบแกนกลางร่วมกับเว็บหลัก) -->
-  <script src="js/config.js?v=6.4"></script>
-  <script src="js/sound.js?v=5.9"></script>
-  <script src="js/motion.js?v=5.9"></script>
-  <script src="js/ui.js?v=6.4"></script>
-  <script src="js/api.js?v=5.9"></script>
-  <script src="js/admin-charts.js?v=1.1"></script>
-  <script src="js/admin.js?v=1.3"></script>
+  <script defer src="js/config.js?v=6.5"></script>
+  <script defer src="js/sound.js?v=6.5"></script>
+  <script defer src="js/motion.js?v=6.5"></script>
+  <script defer src="js/ui.js?v=6.5"></script>
+  <script defer src="js/api.js?v=6.5"></script>
+  <script defer src="js/admin-charts.js?v=1.4"></script>
+  <script defer src="js/admin.js?v=1.4"></script>
 </body>
 </html>

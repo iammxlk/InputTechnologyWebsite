@@ -276,18 +276,18 @@ strong, b {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -60%;
+  left: 0;
   width: 45%;
   background: linear-gradient(100deg, transparent, var(--glass-highlight), transparent);
   opacity: 0;
-  transform: skewX(-18deg);
+  transform: translate3d(-160%, 0, 0) skewX(-18deg);
   pointer-events: none;
 }
 
 .btn-primary:hover:not(:disabled)::after {
   opacity: 0.35;
-  left: 120%;
-  transition: left 700ms var(--ease-out), opacity 200ms ease;
+  transform: translate3d(320%, 0, 0) skewX(-18deg);
+  transition: transform 700ms var(--ease-out), opacity 200ms ease;
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1398,11 +1398,11 @@ html.is-theme-reveal::view-transition-new(root) {
 
 /* ---------- 16. Reduced motion: ปิดแอนิเมชันทั้งหมด ---------- */
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  html:not([data-motion="full"]) { scroll-behavior: auto; }
 
-  *,
-  *::before,
-  *::after {
+  html:not([data-motion="full"]) *,
+  html:not([data-motion="full"]) *::before,
+  html:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     animation-delay: 0ms !important;
@@ -1411,7 +1411,8 @@ html.is-theme-reveal::view-transition-new(root) {
     scroll-behavior: auto !important;
   }
 
-  .motion-ready .reveal-ready {
+  html:not([data-motion="full"]).motion-ready .reveal-ready,
+  html:not([data-motion="full"]) .motion-ready .reveal-ready {
     opacity: 1;
     transform: none;
   }
@@ -1436,7 +1437,19 @@ html[data-motion="reduced"].motion-ready .reveal-ready {
   transform: none;
 }
 
-/* ---------- 17. Small screens ---------- */
+/* ---------- 17. Tablet & small screens ---------- */
+@media (max-width: 1023px) {
+  /* แท็บเล็ตและมือถือ: เว้นระยะด้านล่างให้พ้นแถบเมนูล่างแบบ fixed */
+  .toast-stack {
+    bottom: 84px;
+  }
+
+  .studio-mascot-companion {
+    left: 14px;
+    bottom: 80px;
+  }
+}
+
 @media (max-width: 639px) {
   .dual-field-grid,
   .auth-dual-field-grid {

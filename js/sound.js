@@ -213,6 +213,7 @@
 
   let currentTheme = "light";
   let themeSwitchTimer = 0;
+  let themeTransitionSeq = 0;
 
   function getSystemPreferredTheme() {
     if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
@@ -268,12 +269,11 @@
       SoundEngine.playToggle();
 
       const root = document.documentElement;
-      const reduced =
-        root.getAttribute("data-motion") === "reduced" ||
-        (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const reduced = root.getAttribute("data-motion") === "reduced";
 
       // เบราว์เซอร์ที่รองรับ View Transitions: ธีมใหม่แผ่ออกเป็นวงกลมจากปุ่มที่กด
       if (!reduced && typeof document.startViewTransition === "function") {
+        const seq = ++themeTransitionSeq;
         const rect = originEl && originEl.getBoundingClientRect ? originEl.getBoundingClientRect() : null;
         const x = rect ? rect.left + rect.width / 2 : window.innerWidth - 60;
         const y = rect ? rect.top + rect.height / 2 : 40;
@@ -283,7 +283,11 @@
         root.style.setProperty("--vt-r", `${radius}px`);
         root.classList.add("is-theme-reveal");
         const transition = document.startViewTransition(() => this.setTheme(nextTheme, false, true));
-        transition.finished.finally(() => root.classList.remove("is-theme-reveal"));
+        transition.finished
+          .catch(() => {})
+          .finally(() => {
+            if (seq === themeTransitionSeq) root.classList.remove("is-theme-reveal");
+          });
         return nextTheme;
       }
 
@@ -302,18 +306,11 @@
 
     soundBtns.forEach((btn) => {
       btn.setAttribute("aria-pressed", muted ? "false" : "true");
-      btn.setAttribute("aria-label", muted ? "เปิดเสียงเอฟเฟกต์" : "ปิดเสียงเอฟเฟกต์");
+      btn.setAttribute("aria-label", "เปิดเสียงเอฟเฟกต์");
       btn.setAttribute(
         "title",
         muted ? "เปิดเสียงเอฟเฟกต์" : "ปิดเสียงเอฟเฟกต์"
       );
-
-      const iconOn = btn.querySelector(".sound-icon-on");
-      const iconOff = btn.querySelector(".sound-icon-off");
-      if (iconOn && iconOff) {
-        iconOn.classList.toggle("hidden", muted);
-        iconOff.classList.toggle("hidden", !muted);
-      }
       btn.classList.toggle("is-muted", muted);
     });
   }
@@ -325,13 +322,6 @@
     themeBtns.forEach((btn) => {
       btn.setAttribute("aria-label", isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด");
       btn.setAttribute("title", isDark ? "สลับเป็นโหมดสว่าง" : "สลับเป็นโหมดมืด");
-
-      const iconSun = btn.querySelector(".theme-icon-sun");
-      const iconMoon = btn.querySelector(".theme-icon-moon");
-      if (iconSun && iconMoon) {
-        iconSun.classList.toggle("hidden", !isDark);
-        iconMoon.classList.toggle("hidden", isDark);
-      }
       btn.classList.toggle("is-dark-active", isDark);
     });
   }
@@ -350,18 +340,16 @@
     ".segmented-tab-btn",
     ".filter-pill-btn",
     ".quiz-option-btn",
-    ".module-unit-link",
     ".step-rail-btn",
-    ".pwd-toggle-btn",
-    ".cert-action-btn",
-    ".floating-action-btn"
+    ".pwd-toggle-btn"
   ].join(", ");
 
   function initGlobalSoundDelegation() {
     document.addEventListener(
       "pointerdown",
       (e) => {
-        // Unlock Web Audio context seamlessly on first interaction
+        if (isMutedState) return;
+        // Unlock Web Audio context seamlessly on first interaction when sound is enabled
         initAudioContext();
 
         if (e.button && e.button !== 0) return;

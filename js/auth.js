@@ -193,11 +193,8 @@
      PROFILE & CHANGE PASSWORD MODAL
      ========================================================================== */
 
-  function openProfileModal() {
+  function populateProfileModalContent() {
     if (!currentUser) return;
-    const modal = document.getElementById("profile-modal");
-    if (!modal) return;
-
     const fallbackAvatar = window.AppUtils.buildInitialsAvatarDataUrl(
       currentUser.full_name
     );
@@ -227,6 +224,14 @@
     if (modalTime) {
       modalTime.textContent = `${window.AppUtils.formatDuration(currentUser.total_time_sec)} นาที`;
     }
+  }
+
+  function openProfileModal() {
+    if (!currentUser) return;
+    const modal = document.getElementById("profile-modal");
+    if (!modal) return;
+
+    populateProfileModalContent();
 
     const pwdForm = document.getElementById("change-password-form");
     if (pwdForm) pwdForm.reset();
@@ -370,6 +375,8 @@
 
         unitProgressMap = res.unit_progress || {};
         persistSession(res.user);
+        loginForm.reset();
+        window.MotionEngine?.syncAllFloatingFields(loginForm);
         enforceRouteGuard();
         window.SoundEngine?.playSuccess();
 
@@ -533,12 +540,13 @@
         }
         persistSession(res.user);
         renderNavbarProfile();
-        openProfileModal();
+        populateProfileModalContent();
         if (window.AppController && typeof window.AppController.refreshActiveView === "function") {
           window.AppController.refreshActiveView();
         }
         window.AppUtils.showToast("อัปเดตรูปโปรไฟล์เรียบร้อยแล้ว", "success");
       } catch (err) {
+        if (!currentUser || currentUser.student_id !== ownerId) return;
         setFormAlert("profile-modal-alert", err.message || "เกิดข้อผิดพลาด");
       } finally {
         isAvatarUploading = false;
@@ -583,6 +591,7 @@
         return;
       }
 
+      const ownerId = currentUser.student_id;
       try {
         if (window.MotionEngine) {
           window.MotionEngine.setButtonLoading(btn, true, "กำลังบันทึกรหัสผ่านใหม่...");
@@ -591,10 +600,11 @@
           btn.textContent = "กำลังบันทึกรหัสผ่านใหม่...";
         }
         const res = await window.BackendAPI.changePassword({
-          student_id: currentUser.student_id,
+          student_id: ownerId,
           current_password: curPwd,
           new_password: newPwd
         });
+        if (!currentUser || currentUser.student_id !== ownerId) return;
         if (!res || !res.ok) {
           setFormAlert("profile-modal-alert", (res && res.error) || "เปลี่ยนรหัสผ่านไม่สำเร็จ");
           return;
@@ -604,6 +614,7 @@
         setFormAlert("profile-modal-alert", "เปลี่ยนรหัสผ่านเรียบร้อยแล้ว", "success");
         window.AppUtils.showToast("เปลี่ยนรหัสผ่านสำเร็จ", "success");
       } catch (err) {
+        if (!currentUser || currentUser.student_id !== ownerId) return;
         setFormAlert("profile-modal-alert", err.message || "เกิดข้อผิดพลาด");
       } finally {
         if (window.MotionEngine) {
@@ -620,6 +631,11 @@
       closeProfileModal();
       window.LearningEngine?.resetForLogout?.();
       clearSession();
+      const loginFormEl = document.getElementById("login-form");
+      if (loginFormEl) {
+        loginFormEl.reset();
+        window.MotionEngine?.syncAllFloatingFields(loginFormEl);
+      }
       resetRegisterAvatarPreview();
       switchAuthMode("login");
       enforceRouteGuard();
@@ -656,9 +672,13 @@
         renderNavbarProfile();
         return true;
       }
-      window.LearningEngine?.resetForLogout?.();
-      clearSession();
-      enforceRouteGuard();
+      // ออกจากระบบเฉพาะเมื่อเซิร์ฟเวอร์ยืนยันว่าบัญชีถูกลบ/ไม่มีในระบบ ไม่เด้งออกเพราะเซิร์ฟเวอร์ติดคิวชั่วคราว
+      const errText = String((res && res.error) || "");
+      if (res && res.ok === false && errText.includes("ไม่พบบัญชี")) {
+        window.LearningEngine?.resetForLogout?.();
+        clearSession();
+        enforceRouteGuard();
+      }
     } catch (e) {
       // กรณีออฟไลน์ชั่วคราว ใช้ข้อมูลแคชล่าสุดต่อได้
     }
@@ -685,6 +705,7 @@
     },
     enforceRouteGuard,
     openProfileModal,
-    closeProfileModal
+    closeProfileModal,
+    persistUnitMapOnly: saveUnitMapToStorage
   };
 })();

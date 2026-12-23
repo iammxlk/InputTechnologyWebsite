@@ -26,13 +26,16 @@
   let loaderTrickleTimer = null;
   let loaderHideTimer = null;
   let currentLoaderProgress = 0;
+  let topLoaderEl = null;
 
   function setLoaderScale(value, visible) {
-    const bar = document.getElementById("top-loading-bar");
-    if (!bar) return;
+    if (!topLoaderEl || !topLoaderEl.isConnected) {
+      topLoaderEl = document.getElementById("top-loading-bar");
+    }
+    if (!topLoaderEl) return;
     currentLoaderProgress = value;
-    bar.style.transform = `scaleX(${Math.max(0, Math.min(1, value)).toFixed(3)})`;
-    bar.style.opacity = visible ? "1" : "0";
+    topLoaderEl.style.transform = `scaleX(${Math.max(0, Math.min(1, value)).toFixed(3)})`;
+    topLoaderEl.style.opacity = visible ? "1" : "0";
   }
 
   function startTopLoader() {
@@ -80,6 +83,8 @@
     if (!btn) return;
     if (isLoading) {
       if (!btn.hasAttribute("data-orig-html")) {
+        // ลบคลื่น ripple ชั่วคราวออกก่อนเก็บต้นฉบับ เพื่อไม่ให้ค้างและเล่นซ้ำตอนคืนค่าปุ่ม
+        btn.querySelectorAll(".btn-ripple-wave").forEach((w) => w.remove());
         btn.setAttribute("data-orig-html", btn.innerHTML);
       }
       btn.disabled = true;
@@ -227,16 +232,19 @@
 
   let revealObserver = null;
   let scrollTicking = false;
+  let scrollBarEl = null;
 
   function updateScrollProgressBar() {
-    const bar = document.getElementById("scroll-progress-bar");
-    if (!bar) return;
+    if (!scrollBarEl || !scrollBarEl.isConnected) {
+      scrollBarEl = document.getElementById("scroll-progress-bar");
+    }
+    if (!scrollBarEl) return;
     const docEl = document.documentElement;
     const scrollTop = window.scrollY || docEl.scrollTop || 0;
     const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
     const ratio = maxScroll > 24 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0;
-    bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
-    bar.style.opacity = ratio > 0.01 ? "1" : "0";
+    scrollBarEl.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    scrollBarEl.style.opacity = ratio > 0.01 ? "1" : "0";
   }
 
   function refreshScrollReveal(root = document) {
@@ -302,33 +310,22 @@
   }
 
   function initScrollAnimations() {
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (scrollTicking) return;
-        scrollTicking = true;
-        requestAnimationFrame(() => {
-          updateScrollProgressBar();
-          scheduleParallaxRender();
-          scrollTicking = false;
-        });
-      },
-      { passive: true }
-    );
-
-    const appShell = document.getElementById("app-shell");
-    if (appShell && typeof MutationObserver !== "undefined") {
-      let mutRaf = 0;
-      const mutObs = new MutationObserver(() => {
-        if (mutRaf) return;
-        mutRaf = requestAnimationFrame(() => {
-          mutRaf = 0;
-          refreshScrollReveal(appShell);
-          updateScrollProgressBar();
-          cacheParallaxLayers();
-        });
-      });
-      mutObs.observe(appShell, { childList: true, subtree: true });
+    scrollBarEl = document.getElementById("scroll-progress-bar");
+    if (scrollBarEl) {
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          requestAnimationFrame(() => {
+            updateScrollProgressBar();
+            if (parallaxLayers.length > 0) scheduleParallaxRender();
+            scrollTicking = false;
+          });
+        },
+        { passive: true }
+      );
+      window.addEventListener("resize", () => updateScrollProgressBar(), { passive: true });
     }
 
     refreshScrollReveal(document);
@@ -345,9 +342,25 @@
   let currentParallaxX = 0;
   let currentParallaxY = 0;
   let parallaxRafId = 0;
+  let parallaxBound = false;
 
   function cacheParallaxLayers() {
     parallaxLayers = Array.from(document.querySelectorAll("[data-parallax-depth]"));
+    if (parallaxLayers.length > 0 && !parallaxBound) {
+      parallaxBound = true;
+      window.addEventListener(
+        "pointermove",
+        (e) => {
+          if (isReducedMotion() || parallaxLayers.length === 0) return;
+          const vw = window.innerWidth || 1;
+          const vh = window.innerHeight || 1;
+          pointerNormX = (e.clientX / vw - 0.5) * 2;
+          pointerNormY = (e.clientY / vh - 0.5) * 2;
+          scheduleParallaxRender();
+        },
+        { passive: true }
+      );
+    }
   }
 
   function renderParallaxFrame() {
@@ -358,12 +371,18 @@
     currentParallaxY += (pointerNormY - currentParallaxY) * 0.18;
 
     const scrollOffset = window.scrollY || 0;
-
+    const visible = [];
     for (let i = 0; i < parallaxLayers.length; i++) {
       const layer = parallaxLayers[i];
       const rect = layer.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) continue;
-      const depth = parseFloat(layer.getAttribute("data-parallax-depth") || "0.03");
+      visible.push({
+        layer,
+        depth: parseFloat(layer.getAttribute("data-parallax-depth") || "0.03")
+      });
+    }
+    for (let i = 0; i < visible.length; i++) {
+      const { layer, depth } = visible[i];
       const moveX = currentParallaxX * depth * 420;
       const moveY = currentParallaxY * depth * 320 - scrollOffset * depth * 0.55;
       layer.style.transform = `translate3d(${moveX.toFixed(2)}px, ${moveY.toFixed(2)}px, 0)`;
@@ -378,7 +397,7 @@
   }
 
   function scheduleParallaxRender() {
-    if (isReducedMotion()) return;
+    if (isReducedMotion() || parallaxLayers.length === 0) return;
     if (!parallaxRafId) {
       parallaxRafId = requestAnimationFrame(renderParallaxFrame);
     }
@@ -386,18 +405,6 @@
 
   function initParallaxSystem() {
     cacheParallaxLayers();
-    window.addEventListener(
-      "pointermove",
-      (e) => {
-        if (isReducedMotion()) return;
-        const vw = window.innerWidth || 1;
-        const vh = window.innerHeight || 1;
-        pointerNormX = (e.clientX / vw - 0.5) * 2;
-        pointerNormY = (e.clientY / vh - 0.5) * 2;
-        scheduleParallaxRender();
-      },
-      { passive: true }
-    );
   }
 
   /* ==========================================================================
@@ -422,6 +429,43 @@
   }
 
   const modalLeaveTimers = new WeakMap();
+  const modalOpenerMap = new WeakMap();
+
+  function getModalFocusables(modalEl) {
+    if (!modalEl) return [];
+    const dialog = modalEl.querySelector(".modal-dialog") || modalEl;
+    return Array.from(
+      dialog.querySelectorAll(
+        'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null && !el.classList.contains("sr-only"));
+  }
+
+  function initModalFocusTrap() {
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      const openModals = Array.from(
+        document.querySelectorAll(".modal-overlay:not(.hidden):not(.is-modal-leaving)")
+      );
+      if (!openModals.length) return;
+      const topModal = openModals[openModals.length - 1];
+      const items = getModalFocusables(topModal);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!topModal.contains(active)) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus({ preventScroll: true });
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus({ preventScroll: true });
+      }
+    });
+  }
 
   function animateModalOpen(modalEl) {
     if (!modalEl) return;
@@ -430,18 +474,31 @@
       clearTimeout(pendingLeave);
       modalLeaveTimers.delete(modalEl);
     }
+    if (modalEl.classList.contains("hidden") && document.activeElement && document.activeElement !== document.body) {
+      modalOpenerMap.set(modalEl, document.activeElement);
+    }
     modalEl.classList.remove("hidden", "is-modal-leaving");
     document.body.classList.add("is-modal-open");
     syncAllFloatingFields(modalEl);
-    if (isReducedMotion()) return;
-    modalEl.classList.remove("is-modal-entering");
-    void modalEl.offsetWidth;
-    modalEl.classList.add("is-modal-entering");
+    if (!isReducedMotion()) {
+      modalEl.classList.remove("is-modal-entering");
+      void modalEl.offsetWidth;
+      modalEl.classList.add("is-modal-entering");
+    }
+    requestAnimationFrame(() => {
+      if (!modalEl.classList.contains("hidden") && !modalEl.contains(document.activeElement)) {
+        const items = getModalFocusables(modalEl);
+        if (items.length) items[0].focus({ preventScroll: true });
+      }
+    });
   }
 
   function animateModalClose(modalEl, onClosed) {
     if (!modalEl) return;
     modalEl.classList.remove("is-modal-entering");
+    const opener = modalOpenerMap.get(modalEl);
+    modalOpenerMap.delete(modalEl);
+
     if (isReducedMotion() || modalEl.classList.contains("hidden")) {
       modalEl.classList.remove("is-modal-leaving");
       modalEl.classList.add("hidden");
@@ -459,9 +516,16 @@
         }, 170)
       );
     }
-    const anyModalOpen = Boolean(document.querySelector(".modal-overlay:not(.hidden):not(.is-modal-leaving)"));
-    if (!anyModalOpen) {
+    const anyOverlayOpen = Boolean(
+      document.querySelector(
+        ".modal-overlay:not(.hidden):not(.is-modal-leaving), .admin-drawer-overlay:not(.hidden):not(.is-closing)"
+      )
+    );
+    if (!anyOverlayOpen) {
       document.body.classList.remove("is-modal-open");
+    }
+    if (opener && opener.isConnected && typeof opener.focus === "function") {
+      opener.focus({ preventScroll: true });
     }
     if (typeof onClosed === "function") {
       onClosed();
@@ -526,8 +590,14 @@
       .filter(Boolean);
   }
 
-  function launchConfettiParticles(pieceCount, durationLimitMs, originRatioY) {
+  let confettiRafId = 0;
+
+  function launchConfettiParticles(pieceCount, durationLimitMs, originRatioY, originX, originY) {
     if (isReducedMotion()) return;
+    if (confettiRafId) {
+      cancelAnimationFrame(confettiRafId);
+      confettiRafId = 0;
+    }
     const existing = document.getElementById("celebration-fx-canvas");
     if (existing && existing.parentNode) {
       existing.parentNode.removeChild(existing);
@@ -551,14 +621,19 @@
     }
     ctx.scale(dpr, dpr);
 
+    const hasCustomOrigin = typeof originX === "number" && typeof originY === "number" && !Number.isNaN(originX) && !Number.isNaN(originY);
+    const baseX = hasCustomOrigin ? originX : vw * 0.5;
+    const baseY = hasCustomOrigin ? originY : vh * originRatioY;
+    const spreadX = hasCustomOrigin ? 36 : 180;
+
     const palette = readConfettiPalette();
     const pieces = [];
     for (let i = 0; i < pieceCount; i++) {
       const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.5;
       const speed = 5.5 + Math.random() * 8.5;
       pieces.push({
-        x: vw * 0.5 + (Math.random() - 0.5) * 180,
-        y: vh * originRatioY,
+        x: baseX + (Math.random() - 0.5) * spreadX,
+        y: baseY,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
         w: 7 + Math.random() * 6,
@@ -573,6 +648,10 @@
 
     const startMs = performance.now();
     function frame(now) {
+      if (!canvas.isConnected) {
+        confettiRafId = 0;
+        return;
+      }
       const elapsed = now - startMs;
       ctx.clearRect(0, 0, vw, vh);
       let alive = 0;
@@ -602,20 +681,21 @@
         }
       }
       if (alive > 0 && elapsed < durationLimitMs + 80) {
-        requestAnimationFrame(frame);
-      } else if (canvas.parentNode) {
-        canvas.parentNode.removeChild(canvas);
+        confettiRafId = requestAnimationFrame(frame);
+      } else {
+        confettiRafId = 0;
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
       }
     }
-    requestAnimationFrame(frame);
+    confettiRafId = requestAnimationFrame(frame);
   }
 
   function burstCelebration() {
     launchConfettiParticles(54, 1300, 0.28);
   }
 
-  function burstQuizConfetti() {
-    launchConfettiParticles(28, 920, 0.36);
+  function burstQuizConfetti(originX, originY) {
+    launchConfettiParticles(28, 920, 0.36, originX, originY);
   }
 
   /* ==========================================================================
@@ -665,6 +745,7 @@
     initFloatingInputs();
     initScrollAnimations();
     initParallaxSystem();
+    initModalFocusTrap();
     initMotionToggleControls();
   }
 

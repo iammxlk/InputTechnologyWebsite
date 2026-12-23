@@ -4,6 +4,12 @@
    ========================================================================== */
 
 /* ---------- 1. Auth screen refinements ---------- */
+#admin-auth-screen,
+#admin-shell {
+  position: relative;
+  z-index: 1;
+}
+
 .admin-auth-pane {
   display: flex;
   flex-direction: column;
@@ -121,7 +127,8 @@
   margin-bottom: 18px;
 }
 
-.admin-banner-stack:empty {
+.admin-banner-stack:empty,
+.admin-banner-stack:not(:has(.admin-inline-banner:not(.hidden))) {
   display: none;
 }
 
@@ -1484,17 +1491,23 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-drawer-panel,
   .admin-drawer-backdrop,
-  .admin-matrix-cell-btn,
-  .admin-chart-tooltip {
+  .admin-matrix-cell-btn {
     transition: opacity 150ms ease;
     transform: none !important;
+  }
+
+  .admin-chart-tooltip {
+    transition: none;
   }
 }
 
 [data-motion="reduced"] .admin-drawer-panel,
 [data-motion="reduced"] .admin-drawer-backdrop,
-[data-motion="reduced"] .admin-matrix-cell-btn,
-[data-motion="reduced"] .admin-chart-tooltip {
+[data-motion="reduced"] .admin-matrix-cell-btn {
   transition: opacity 150ms ease;
   transform: none !important;
+}
+
+[data-motion="reduced"] .admin-chart-tooltip {
+  transition: none;
 }

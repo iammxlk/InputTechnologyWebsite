@@ -249,11 +249,11 @@
         }
       },
       activity_logs: [
-        { log_id: "LOG_SEED_1", timestamp: new Date(Date.now() - 1000 * 60 * 180).toISOString(), student_id: "6720101005", action_type: "QUIZ_SUBMIT", target_id: "UNIT_03", score: 5, time_sec: 67, is_passed: false },
-        { log_id: "LOG_SEED_2", timestamp: new Date(Date.now() - 1000 * 60 * 135).toISOString(), student_id: "6720101004", action_type: "QUIZ_SUBMIT", target_id: "UNIT_04", score: 8, time_sec: 76, is_passed: true },
-        { log_id: "LOG_SEED_3", timestamp: new Date(Date.now() - 1000 * 60 * 95).toISOString(), student_id: "6720101003", action_type: "QUIZ_SUBMIT", target_id: "UNIT_07", score: 6, time_sec: 95, is_passed: false },
-        { log_id: "LOG_SEED_4", timestamp: new Date(Date.now() - 1000 * 60 * 52).toISOString(), student_id: "6720101002", action_type: "READ_COMPLETE", target_id: "UNIT_08", score: 0, time_sec: 0, is_passed: true },
-        { log_id: "LOG_SEED_5", timestamp: new Date(Date.now() - 1000 * 60 * 24).toISOString(), student_id: "6720101001", action_type: "QUIZ_SUBMIT", target_id: "UNIT_13", score: 9, time_sec: 51, is_passed: true },
+        { log_id: "LOG_SEED_1", timestamp: new Date(Date.now() - 1000 * 60 * 180).toISOString(), student_id: "6720101005", action_type: "QUIZ_SUBMIT", target_id: "U03", score: 5, time_sec: 67, is_passed: false },
+        { log_id: "LOG_SEED_2", timestamp: new Date(Date.now() - 1000 * 60 * 135).toISOString(), student_id: "6720101004", action_type: "QUIZ_SUBMIT", target_id: "U04", score: 8, time_sec: 76, is_passed: true },
+        { log_id: "LOG_SEED_3", timestamp: new Date(Date.now() - 1000 * 60 * 95).toISOString(), student_id: "6720101003", action_type: "QUIZ_SUBMIT", target_id: "U07", score: 6, time_sec: 95, is_passed: false },
+        { log_id: "LOG_SEED_4", timestamp: new Date(Date.now() - 1000 * 60 * 52).toISOString(), student_id: "6720101002", action_type: "READ_COMPLETE", target_id: "U08", score: 0, time_sec: 0, is_passed: true },
+        { log_id: "LOG_SEED_5", timestamp: new Date(Date.now() - 1000 * 60 * 24).toISOString(), student_id: "6720101001", action_type: "QUIZ_SUBMIT", target_id: "U13", score: 9, time_sec: 51, is_passed: true },
         { log_id: "LOG_SEED_6", timestamp: new Date(Date.now() - 1000 * 60 * 9).toISOString(), student_id: "6720101006", action_type: "REGISTER", target_id: "ACCOUNT", score: 0, time_sec: 0, is_passed: true }
       ]
     };
@@ -554,6 +554,7 @@
       }
 
       const updated = recalculateLocalUser(db, found.student_id);
+      pushLocalLog(db, found.student_id, "LOGIN", "SESSION", 0, 0, true);
       saveLocalDb(db);
 
       return {
@@ -607,6 +608,7 @@
       found.salt = newSalt;
       found.password_hash = await sha256HexBrowser(`${newPwd}::${newSalt}`);
       found.updated_at = now;
+      pushLocalLog(db, found.student_id, "PASS_CHANGE", "SECURITY", 0, 0, true);
       saveLocalDb(db);
 
       return { ok: true, message: "เปลี่ยนรหัสผ่านสำเร็จเรียบร้อยแล้ว" };
@@ -633,24 +635,34 @@
 
     if (action === "save_step_progress") {
       const studentId = String(payload.student_id || "").trim();
-      const unitNo = Number(payload.unit_no || 0);
+      const rawUnits = Array.isArray(payload.unit_nos) && payload.unit_nos.length ? payload.unit_nos : [payload.unit_no];
+      const unitNos = rawUnits.map(Number).filter((n) => n >= 1 && n <= CFG.TOTAL_UNITS);
       if (!db.unit_progress[studentId]) db.unit_progress[studentId] = {};
-      const prev = db.unit_progress[studentId][unitNo] || {
-        unit_no: unitNo,
-        steps_completed: 0,
-        is_content_read: false,
-        best_quiz_score: 0,
-        best_quiz_time_sec: 0,
-        is_passed: false,
-        attempts_count: 0
-      };
+      let newlyReadUnit = 0;
 
-      prev.steps_completed = Math.max(prev.steps_completed, Number(payload.steps_completed || 0));
-      prev.is_content_read = Boolean(prev.is_content_read || payload.is_content_read);
-      prev.is_passed = prev.is_content_read && prev.best_quiz_score >= CFG.PASS_SCORE_PER_UNIT;
-      prev.updated_at = now;
+      unitNos.forEach((unitNo) => {
+        const prev = db.unit_progress[studentId][unitNo] || {
+          unit_no: unitNo,
+          steps_completed: 0,
+          is_content_read: false,
+          best_quiz_score: 0,
+          best_quiz_time_sec: 0,
+          is_passed: false,
+          attempts_count: 0
+        };
+        const wasRead = Boolean(prev.is_content_read);
+        prev.steps_completed = Math.max(prev.steps_completed, Number(payload.steps_completed || 0));
+        prev.is_content_read = Boolean(wasRead || payload.is_content_read);
+        prev.is_passed = prev.is_content_read && prev.best_quiz_score >= CFG.PASS_SCORE_PER_UNIT;
+        prev.updated_at = now;
+        if (!wasRead && prev.is_content_read && !newlyReadUnit) newlyReadUnit = unitNo;
+        db.unit_progress[studentId][unitNo] = prev;
+      });
 
-      db.unit_progress[studentId][unitNo] = prev;
+      if (newlyReadUnit > 0) {
+        pushLocalLog(db, studentId, "READ_COMPLETE", `U${String(newlyReadUnit).padStart(2, "0")}`, 0, 0, true);
+      }
+
       const updated = recalculateLocalUser(db, studentId);
       saveLocalDb(db);
 
@@ -663,36 +675,52 @@
 
     if (action === "submit_unit_quiz") {
       const studentId = String(payload.student_id || "").trim();
-      const unitNo = Number(payload.unit_no || 0);
+      const rawUnits = Array.isArray(payload.unit_nos) && payload.unit_nos.length ? payload.unit_nos : [payload.unit_no];
+      const unitNos = rawUnits.map(Number).filter((n) => n >= 1 && n <= CFG.TOTAL_UNITS);
       const score = Math.max(0, Math.min(10, Number(payload.score || 0)));
       const timeSec = Math.max(1, Math.round(Number(payload.time_sec || 1)));
 
       if (!db.unit_progress[studentId]) db.unit_progress[studentId] = {};
-      const prev = db.unit_progress[studentId][unitNo] || {
-        unit_no: unitNo,
-        steps_completed: 1,
-        is_content_read: true,
-        best_quiz_score: 0,
-        best_quiz_time_sec: 0,
-        is_passed: false,
-        attempts_count: 0
-      };
+      unitNos.forEach((unitNo, idx) => {
+        const unitTime = idx === 0 ? timeSec : 1;
+        const prev = db.unit_progress[studentId][unitNo] || {
+          unit_no: unitNo,
+          steps_completed: 1,
+          is_content_read: true,
+          best_quiz_score: 0,
+          best_quiz_time_sec: 0,
+          is_passed: false,
+          attempts_count: 0
+        };
 
-      prev.is_content_read = true;
-      prev.attempts_count += 1;
+        prev.is_content_read = true;
+        prev.attempts_count += 1;
 
-      if (
-        prev.best_quiz_time_sec === 0 ||
-        score > prev.best_quiz_score ||
-        (score === prev.best_quiz_score && timeSec < prev.best_quiz_time_sec)
-      ) {
-        prev.best_quiz_score = score;
-        prev.best_quiz_time_sec = timeSec;
+        if (
+          prev.attempts_count === 1 ||
+          score > prev.best_quiz_score ||
+          (score === prev.best_quiz_score && (prev.best_quiz_time_sec === 0 || unitTime < prev.best_quiz_time_sec))
+        ) {
+          prev.best_quiz_score = score;
+          prev.best_quiz_time_sec = unitTime;
+        }
+        prev.is_passed = prev.best_quiz_score >= CFG.PASS_SCORE_PER_UNIT;
+        prev.updated_at = now;
+        db.unit_progress[studentId][unitNo] = prev;
+      });
+
+      if (unitNos.length) {
+        pushLocalLog(
+          db,
+          studentId,
+          "QUIZ_SUBMIT",
+          `U${String(unitNos[0]).padStart(2, "0")}`,
+          score,
+          timeSec,
+          score >= CFG.PASS_SCORE_PER_UNIT
+        );
       }
-      prev.is_passed = prev.best_quiz_score >= CFG.PASS_SCORE_PER_UNIT;
-      prev.updated_at = now;
 
-      db.unit_progress[studentId][unitNo] = prev;
       const updated = recalculateLocalUser(db, studentId);
       saveLocalDb(db);
 
@@ -713,6 +741,7 @@
           error: "ต้องเรียนและสอบผ่านเกณฑ์ 80% ครบทั้ง 16 หน่วย (100%) ก่อนรับเกียรติบัตร"
         };
       }
+      pushLocalLog(db, studentId, "CERT_CLAIM", "CERT_21901_2017", updated.grand_total_score, updated.total_time_sec, true);
       saveLocalDb(db);
       return { ok: true, user: sanitizeUser(updated) || { student_id: studentId } };
     }
@@ -812,7 +841,10 @@
       const logs = Array.isArray(db.activity_logs) ? db.activity_logs.slice().reverse() : [];
       logs.forEach((lg) => {
         const key = String(lg.student_id || "").toLowerCase();
-        if (key && !lastActiveMap[key] && lg.timestamp) lastActiveMap[key] = lg.timestamp;
+        const act = String(lg.action_type || "").toUpperCase();
+        if (key && !lastActiveMap[key] && lg.timestamp && !act.startsWith("ADMIN_")) {
+          lastActiveMap[key] = lg.timestamp;
+        }
       });
 
       const nowMs = Date.now();
@@ -857,7 +889,17 @@
             }
           });
 
-          const lastActive = lastActiveMap[clean.student_id.toLowerCase()] || clean.updated_at || clean.created_at || "";
+          let maxUnitUpdatedAt = "";
+          let maxUnitUpdatedMs = 0;
+          Object.keys(units).forEach((uKey) => {
+            const ts = units[uKey] && units[uKey].updated_at;
+            const ms = ts ? Date.parse(ts) : NaN;
+            if (!Number.isNaN(ms) && ms > maxUnitUpdatedMs) {
+              maxUnitUpdatedMs = ms;
+              maxUnitUpdatedAt = ts;
+            }
+          });
+          const lastActive = lastActiveMap[clean.student_id.toLowerCase()] || maxUnitUpdatedAt || clean.created_at || "";
           const lastMs = lastActive ? Date.parse(lastActive) : NaN;
           if (!Number.isNaN(lastMs) && nowMs - lastMs <= sevenDaysMs) active7dCount += 1;
           if (clean.cert_unlocked) certUnlockedCount += 1;
@@ -958,7 +1000,7 @@
         .filter((lg) => {
           if (actionFilter !== "ALL" && lg.action_type !== actionFilter) return false;
           if (query) {
-            const hay = `${lg.student_id} ${lg.full_name}`.toLowerCase();
+            const hay = `${lg.student_id} ${lg.full_name} ${lg.target_id}`.toLowerCase();
             if (!hay.includes(query)) return false;
           }
           return true;
@@ -1103,10 +1145,9 @@
 
     // เมื่อเชื่อมต่อคลาวด์แล้ว เซิร์ฟเวอร์เป็นผู้ตัดสินเพียงผู้เดียว
     // ห้ามใช้ฐานข้อมูลในเครื่องตรวจรหัสผ่านหรือรับคะแนนแทน เพราะจะเข้าบัญชีคนอื่นได้และคะแนนจะหายภายหลัง
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), CLOUD_TIMEOUT_MS);
     try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), CLOUD_TIMEOUT_MS);
-
       const response = await fetch(CFG.GAS_WEB_APP_URL.trim(), {
         method: "POST",
         headers: {
@@ -1116,7 +1157,6 @@
         signal: controller.signal
       });
 
-      clearTimeout(timeoutId);
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -1133,40 +1173,15 @@
         resData.backend_outdated = true;
       }
 
-      // Keep local DB mirror seamlessly synced with cloud state
-      if (!isAdminAction && resData && resData.ok && resData.user) {
-        try {
-          const db = loadLocalDb();
-          const sid = String(resData.user.student_id || "").toLowerCase();
-          const idx = db.users.findIndex((u) => u && u.student_id && u.student_id.toLowerCase() === sid);
-          if (idx >= 0) {
-            db.users[idx] = Object.assign(db.users[idx], resData.user);
-          } else {
-            db.users.push(Object.assign({}, resData.user));
-          }
-          if (resData.unit_progress && resData.user.student_id) {
-            db.unit_progress[resData.user.student_id] = resData.unit_progress;
-          }
-          saveLocalDb(db);
-        } catch (syncErr) {
-          console.warn("[Local DB Mirror Sync]", syncErr);
-        }
-      }
-
       return resData;
     } catch (err) {
       console.warn(`[Cloud API] ${action} failed: ${err.message}`);
       // ตรวจเซสชันตอนเปิดหน้า: โยนข้อผิดพลาดให้ผู้เรียกใช้ข้อมูลแคชต่อ ไม่ถือว่าเซสชันหมดอายุ
       if (action === "get_session") throw err;
-      // ความคืบหน้าการอ่านเก็บในเครื่องไว้ก่อนได้ สเต็ปถัดไปจะส่งค่าสะสมขึ้นเซิร์ฟเวอร์อีกครั้ง
-      if (action === "save_step_progress") {
-        try {
-          return await executeLocalRequest(payload);
-        } catch (localErr) {
-          return { ok: false, error: OFFLINE_ERROR };
-        }
-      }
+      // ห้ามเขียนทับเซสชันจริงด้วยฐานข้อมูลจำลองในเครื่องตอนเครือข่ายหลุด (คืนสถานะ offline ให้บันทึกใหม่รอบถัดไป)
       return { ok: false, offline: true, error: OFFLINE_ERROR };
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

@@ -24,7 +24,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit01_img01_hero_banner.png",
+            "src": "images/units/unit01_img01_hero_banner.webp",
             "alt": "ภาพนักเรียนอาชีวะสาขาเทคโนโลยีสารสนเทศกำลังนำเข้าข้อมูลด้วยเครื่องสแกนบาร์โค้ดและแป้นพิมพ์",
             "caption": "ภาพประกอบที่ 1 ภาพปกประจำหน่วยที่ 1 ข้อมูลดิบและสารสนเทศ"
           },
@@ -102,7 +102,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit01_img02_food_analogy.png",
+            "src": "images/units/unit01_img02_food_analogy.webp",
             "alt": "ภาพเปรียบเทียบวัตถุดิบของสด การปรุงอาหาร และอาหารจานพร้อมเสิร์ฟ กับข้อมูลดิบ การประมวลผล และสารสนเทศ",
             "caption": "ภาพประกอบที่ 2 การเปรียบเทียบข้อมูลดิบและสารสนเทศกับการทำอาหาร"
           },
@@ -178,7 +178,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit01_img03_ipo_cycle.png",
+            "src": "images/units/unit01_img03_ipo_cycle.webp",
             "alt": "แผนภาพแสดงวงจรการทำงาน Input Process Output และ Storage ในระบบคอมพิวเตอร์",
             "caption": "ภาพประกอบที่ 3 แผนภาพวงจรการทำงาน Input – Process – Output (IPO) และ Storage"
           },
@@ -218,7 +218,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit01_img04_five_data_types.png",
+            "src": "images/units/unit01_img04_five_data_types.webp",
             "alt": "ภาพประกอบแสดงข้อมูลในระบบคอมพิวเตอร์ทั้ง 5 ประเภท ได้แก่ ตัวเลข ข้อความ ภาพ เสียง และวิดีโอ",
             "caption": "ภาพประกอบที่ 4 ประเภทของข้อมูลในระบบคอมพิวเตอร์ทั้ง 5 ประเภท"
           },
@@ -267,7 +267,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit01_img05_raster_vs_vector.png",
+            "src": "images/units/unit01_img05_raster_vs_vector.webp",
             "alt": "ภาพเปรียบเทียบโครงสร้างภาพแบบ Raster ที่ประกอบด้วยตารางพิกเซล กับภาพแบบ Vector ที่เป็นเส้นโค้งคมชัด",
             "caption": "ภาพประกอบที่ 5 เปรียบเทียบโครงสร้างภาพแบบ Raster กับ Vector"
           },
@@ -418,7 +418,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit01_img06_touchscreen_io.png",
+            "src": "images/units/unit01_img06_touchscreen_io.webp",
             "alt": "แผนภาพแสดงการทำงานสองทางของจอสัมผัส Touchscreen ที่รับการแตะนิ้วเป็น Input และแสดงภาพเป็น Output",
             "caption": "ภาพประกอบที่ 6 การทำงานสองทางของจอสัมผัส (Touchscreen I/O)"
           },
@@ -463,7 +463,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit01_img07_spreadsheet_tips.png",
+            "src": "images/units/unit01_img07_spreadsheet_tips.webp",
             "alt": "ภาพประกอบแนวคิดการตรวจสอบและจัดระเบียบตารางข้อมูลในคอมพิวเตอร์ให้ถูกต้องก่อนสรุปเป็นกราฟสารสนเทศ",
             "caption": "ภาพประกอบที่ 7 การตรวจสอบและแปรรูปข้อมูลในตารางคำนวณ (Spreadsheet)"
           },
@@ -645,7 +645,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit02_img01_hero_banner.png",
+            "src": "images/units/unit02_img01_hero_banner.webp",
             "alt": "ภาพประกอบเทคโนโลยีการนำข้อมูลเข้าสู่ระบบคอมพิวเตอร์ด้วยเครื่องสแกนบาร์โค้ด บัตร RFID แป้นพิมพ์ และไมโครโฟน",
             "caption": "ภาพประกอบที่ 1 ภาพปกประจำหน่วยที่ 2 เทคโนโลยีการนำข้อมูลเข้าคอมพิวเตอร์"
           },
@@ -710,7 +710,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit02_img02_three_components.png",
+            "src": "images/units/unit02_img02_three_components.webp",
             "alt": "แผนภาพแสดงองค์ประกอบ 3 ส่วนของระบบนำเข้าข้อมูล ได้แก่ ฮาร์ดแวร์ ซอฟต์แวร์ และกระบวนการ",
             "caption": "ภาพประกอบที่ 2 องค์ประกอบ 3 ส่วนของระบบนำเข้าข้อมูล ได้แก่ ฮาร์ดแวร์ ซอฟต์แวร์ และกระบวนการ"
           },
@@ -772,7 +772,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit02_img03_gigo_validation.png",
+            "src": "images/units/unit02_img03_gigo_validation.webp",
             "alt": "แผนภาพเปรียบเทียบปัญหา GIGO เมื่อป้อนข้อมูลผิดแล้วได้ผลลัพธ์ผิด กับการใช้ระบบ Data Validation คัดกรองข้อมูลก่อนบันทึก",
             "caption": "ภาพประกอบที่ 3 แนวคิด GIGO และการคัดกรองข้อมูลด้วยระบบ Data Validation"
           },
@@ -881,7 +881,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit02_img04_manual_vs_automated.png",
+            "src": "images/units/unit02_img04_manual_vs_automated.webp",
             "alt": "ภาพเปรียบเทียบการนำเข้าข้อมูลด้วยมือผ่านแป้นพิมพ์และปากกาสไตลัส กับการนำเข้าอัตโนมัติด้วยเครื่องสแกนบาร์โค้ดและบัตร RFID",
             "caption": "ภาพประกอบที่ 4 เปรียบเทียบการนำเข้าข้อมูลด้วยมือ (Manual) กับแบบอัตโนมัติ (Automated)"
           },
@@ -973,7 +973,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit02_img05_four_sensing_types.png",
+            "src": "images/units/unit02_img05_four_sensing_types.webp",
             "alt": "แผนภาพแสดงหลักการตรวจจับข้อมูลทางกายภาพทั้ง 4 กลุ่ม ได้แก่ กลไก แสง คลื่นแม่เหล็กไฟฟ้า และเสียง",
             "caption": "ภาพประกอบที่ 5 หลักการตรวจจับข้อมูลทางกายภาพทั้ง 4 กลุ่ม"
           },
@@ -1043,7 +1043,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit02_img06_five_selection_factors.png",
+            "src": "images/units/unit02_img06_five_selection_factors.webp",
             "alt": "แผนภาพแสดงปัจจัย 5 ด้านในการเลือกใช้เทคโนโลยีการนำเข้าข้อมูล ได้แก่ ปริมาณและความเร็ว ความแม่นยำ สภาพแวดล้อม ต้นทุนรวม และทักษะผู้ใช้งาน",
             "caption": "ภาพประกอบที่ 6 ปัจจัย 5 ด้านในการเลือกใช้เทคโนโลยีการนำเข้าข้อมูล"
           },
@@ -1099,7 +1099,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit02_img07_barcode_fallback.png",
+            "src": "images/units/unit02_img07_barcode_fallback.webp",
             "alt": "ภาพประกอบแนวทางการแก้ไขปัญหาเมื่อสแกนบาร์โค้ดไม่ติดและการใช้วิธีสำรองด้วยการพิมพ์รหัสผ่านแป้นพิมพ์หรือจอสัมผัส",
             "caption": "ภาพประกอบที่ 7 การแก้ปัญหาสแกนบาร์โค้ดไม่ติดและวิธีสำรอง (Fallback)"
           },
@@ -1272,7 +1272,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit03_img01_hero_devices.png",
+            "src": "images/units/unit03_img01_hero_devices.webp",
             "alt": "ภาพถ่ายสมจริงของอุปกรณ์นำเข้าข้อมูลหลัก ได้แก่ แป้นพิมพ์ เมาส์ และเครื่องสแกนเนอร์ พร้อมเส้นแสงแสดงการส่งสัญญาณไฟฟ้าเข้าสู่คอมพิวเตอร์",
             "caption": "ภาพประกอบที่ 1 ภาพปกประจำหน่วยที่ 3 อุปกรณ์นำเข้าข้อมูล (Basic Input Device)"
           },
@@ -1333,7 +1333,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img02_keyboard_switches_cutaway.png",
+            "src": "images/units/unit03_img02_keyboard_switches_cutaway.webp",
             "alt": "ภาพผ่าโครงสร้างภายในเปรียบเทียบกลไกปุ่มกดแป้นพิมพ์แบบปุ่มยาง Rubber Dome แบบสวิตช์กลไก Mechanical และแบบกึ่งกลไก Semi-Mechanical",
             "caption": "ภาพประกอบที่ 2 ผ่าโครงสร้างกลไกปุ่มกดแป้นพิมพ์ 3 ประเภท (Rubber Dome, Mechanical และ Semi-Mechanical)"
           },
@@ -1397,7 +1397,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img03_key_matrix_scancode.png",
+            "src": "images/units/unit03_img03_key_matrix_scancode.webp",
             "alt": "ภาพจำลองการทำงานของแผงวงจร Key Matrix ที่เชื่อมจุดตัดแถวและคอลัมน์เมื่อกดปุ่ม แล้วส่งสัญญาณไฟฟ้าไบนารี Scan Code ไปยังชิปประมวลผล",
             "caption": "ภาพประกอบที่ 3 กระบวนการทำงานของแผงวงจร Key Matrix และการส่งสัญญาณ Scan Code"
           },
@@ -1514,7 +1514,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img04_mouse_types_comparison.png",
+            "src": "images/units/unit03_img04_mouse_types_comparison.webp",
             "alt": "ภาพถ่ายสมจริงเปรียบเทียบเมาส์ประเภทต่างๆ ได้แก่ Optical Mouse ที่เห็นแสง LED สีแดงด้านใต้ Laser Mouse Gaming Mouse และเมาส์แนวตั้งเพื่อสุขภาพ Vertical Ergonomic Mouse",
             "caption": "ภาพประกอบที่ 4 เปรียบเทียบเมาส์ประเภทต่างๆ และการวางมือแบบ Vertical Ergonomic"
           },
@@ -1579,7 +1579,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img05_optical_mouse_mechanism.png",
+            "src": "images/units/unit03_img05_optical_mouse_mechanism.webp",
             "alt": "ภาพผ่าโครงสร้างภายในของ Optical Mouse แสดงหลอดไฟ LED ส่องกระทบพื้นผิว เลนส์รวมแสงสะท้อนเข้าสู่เซนเซอร์รับภาพ และชิป DSP คำนวณพิกัดแกน X และ Y",
             "caption": "ภาพประกอบที่ 5 ผ่าโครงสร้างและกระบวนการทำงานของ Optical Mouse (LED -> Sensor -> DSP -> X/Y)"
           },
@@ -1681,7 +1681,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img06_scanner_cis_vs_ccd_cutaway.png",
+            "src": "images/units/unit03_img06_scanner_cis_vs_ccd_cutaway.webp",
             "alt": "ภาพผ่าโครงสร้างภายในเครื่องสแกนเนอร์เปรียบเทียบระบบ CIS ที่ใช้หลอดไฟ LED RGB และเซนเซอร์วางแนบชิดใต้กระจก กับระบบ CCD ที่ใช้ชุดกระจกเงาสะท้อนแสงผ่านเลนส์รวมแสงไปยังชิปเซนเซอร์ที่อยู่ลึกเข้าไป",
             "caption": "ภาพประกอบที่ 6 ผ่าโครงสร้างเครื่องสแกนเนอร์เปรียบเทียบระบบเซนเซอร์ CIS กับ CCD"
           },
@@ -1806,7 +1806,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img07_mobile_document_scanning.png",
+            "src": "images/units/unit03_img07_mobile_document_scanning.webp",
             "alt": "ภาพแสดงกระบวนการทำงานของการสแกนเอกสารด้วยสมาร์ตโฟน ตั้งแต่การใช้เซนเซอร์กล้อง CMOS รับภาพ ระบบ Computer Vision ตรวจจับกรอบสี่เหลี่ยมขอบกระดาษ การดัดภาพเอียงให้ตรง และการปรับความคมชัดเป็นไฟล์ PDF",
             "caption": "ภาพประกอบที่ 7 กระบวนการสแกนเอกสารด้วยสมาร์ตโฟน (CMOS -> Computer Vision -> Perspective Correction)"
           },
@@ -1901,7 +1901,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit03_img08_ergonomics_and_maintenance.png",
+            "src": "images/units/unit03_img08_ergonomics_and_maintenance.webp",
             "alt": "ภาพแสดงการจัดวางแป้นพิมพ์ เมาส์ และระยะหน้าจอตามหลักสรีรศาสตร์ที่ถูกต้อง พร้อมอุปกรณ์ทำความสะอาดดูแลรักษาเครื่อง",
             "caption": "ภาพประกอบที่ 8 การจัดวางอุปกรณ์ตามหลักสรีรศาสตร์และการดูแลรักษาอย่างปลอดภัย"
           },
@@ -2095,7 +2095,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit04_img01_hero_camera_mic.png",
+            "src": "images/units/unit04_img01_hero_camera_mic.webp",
             "alt": "ภาพถ่ายสมจริงของกล้องดิจิทัลและไมโครโฟนสตูดิโอ พร้อมเส้นแสงพิกเซลและคลื่นเสียงที่ถูกแปลงเป็นสัญญาณดิจิทัลเข้าสู่คอมพิวเตอร์",
             "caption": "ภาพที่ 4.1 กล้องดิจิทัลและไมโครโฟนสตูดิโอ แปลงพลังงานแสงและคลื่นเสียงจากโลกจริงให้เป็นข้อมูลดิจิทัลเข้าสู่คอมพิวเตอร์"
           },
@@ -2193,7 +2193,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img02_camera_cutaway_process.png",
+            "src": "images/units/unit04_img02_camera_cutaway_process.webp",
             "alt": "ภาพผ่าโครงสร้างตัดขวางของกล้องดิจิทัล แสดงลำแสงจากวัตถุเดินทางผ่านชุดเลนส์ไปตกกระทบแผ่นเซนเซอร์รับภาพ Image Sensor แล้วส่งผ่านวงจร ADC แปลงเป็นไฟล์ภาพดิจิทัล",
             "caption": "ภาพที่ 4.2 ภาพผ่าโครงสร้างกล้องดิจิทัล แสดงการเดินทางของแสงผ่านเลนส์ไปสู่แผ่น Image Sensor (CMOS/CCD) ผ่านวงจร ADC จนบันทึกเป็นไฟล์ภาพลงหน่วยความจำ"
           },
@@ -2228,7 +2228,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img03_pixel_rgb_megapixel.png",
+            "src": "images/units/unit04_img03_pixel_rgb_megapixel.webp",
             "alt": "ภาพเปรียบเทียบการผสมแสงแม่สี RGB ในแต่ละพิกเซล และการเปรียบเทียบภาพที่มีจำนวนพิกเซลน้อยกับภาพที่มีจำนวนพิกเซลมากคมชัดสูง",
             "caption": "ภาพที่ 4.3 การผสมแม่สีแสง R-G-B ภายในแต่ละพิกเซล และการเปรียบเทียบภาพที่มีจำนวนพิกเซลน้อย (แตกเป็นเหลี่ยม) กับภาพที่มีจำนวนพิกเซลมาก (คมชัดสูง)"
           },
@@ -2273,7 +2273,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img04_microphone_types.png",
+            "src": "images/units/unit04_img04_microphone_types.webp",
             "alt": "ภาพถ่ายสตูดิโอแสดงไมโครโฟนทั้ง 6 ประเภท ได้แก่ ไมค์ไดนามิก ไมค์คอนเดนเซอร์ ไมค์ไร้สาย ไมค์ติดปกเสื้อ ไมค์บูม และไมค์คอนเดนเซอร์แบบเสียบสาย USB",
             "caption": "ภาพที่ 4.4 ไมโครโฟน 6 ประเภทที่ใช้งานจริง: แถวบน (ซ้ายไปขวา) ไดนามิก, คอนเดนเซอร์, ไร้สาย และแถวล่าง (ซ้ายไปขวา) ติดปกเสื้อ, ไมค์บูม, คอนเดนเซอร์ USB"
           },
@@ -2312,7 +2312,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img05_microphone_cutaway_process.png",
+            "src": "images/units/unit04_img05_microphone_cutaway_process.webp",
             "alt": "ภาพผ่าโครงสร้างตัดขวางของไมโครโฟนแบบไดนามิก แสดงคลื่นเสียงในอากาศพุ่งกระทบแผ่นไดอะแฟรมให้สั่นสะเทือน ขยับขดลวดตัดสนามแม่เหล็กเกิดเป็นสัญญาณไฟฟ้าแอนะล็อกส่งต่อไปยังวงจร ADC",
             "caption": "ภาพที่ 4.5 ภาพผ่าโครงสร้างไมโครโฟนไดนามิก แสดงคลื่นเสียงกระทบแผ่นไดอะแฟรม ขยับขดลวดทองแดงรอบแกนแม่เหล็ก สร้างสัญญาณไฟฟ้าแอนะล็อกเข้าสู่วงจร ADC"
           },
@@ -2347,7 +2347,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img06_adc_sampling_rate.png",
+            "src": "images/units/unit04_img06_adc_sampling_rate.webp",
             "alt": "แผนภาพเปรียบเทียบคลื่นสัญญาณแอนะล็อกที่โค้งต่อเนื่อง กับการสุ่มค่าสัญญาณเป็นแท่งดิจิทัลผ่านวงจร ADC โดยเปรียบเทียบการสุ่มน้อยครั้งกับการสุ่มถี่ที่มีความละเอียดใกล้เคียงต้นฉบับ",
             "caption": "ภาพที่ 4.6 การสุ่มวัดค่าสัญญาณแอนะล็อกผ่านวงจร ADC เปรียบเทียบการสุ่มน้อยครั้ง (ด้านบน: หยาบ) กับการสุ่มถี่มาก (ด้านล่าง: เนียนละเอียดใกล้เคียงต้นฉบับ)"
           },
@@ -2474,7 +2474,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit04_img07_choosing_right_device.png",
+            "src": "images/units/unit04_img07_choosing_right_device.webp",
             "alt": "ภาพถ่ายแสดงสถานการณ์การเลือกใช้อุปกรณ์ให้เหมาะกับงานจริง ได้แก่ การใช้กล้องดิจิทัลถ่ายภาพติดบัตร การใช้เว็บแคมประชุมออนไลน์ และการใช้ไมโครโฟนคอนเดนเซอร์ USB บันทึกเสียงบรรยาย",
             "caption": "ภาพที่ 4.7 ตัวอย่างการเลือกใช้อุปกรณ์ให้เหมาะกับงานจริง: ถ่ายภาพติดบัตรด้วยกล้องดิจิทัล ประชุมออนไลน์ด้วยเว็บแคม และอัดเสียงบรรยายด้วยไมค์คอนเดนเซอร์ USB"
           },
@@ -2647,7 +2647,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit05_06_img01_hero_scanners_cutaway.png",
+            "src": "images/units/unit05_06_img01_hero_scanners_cutaway.webp",
             "alt": "ภาพผ่าโครงสร้างภายในเปรียบเทียบหัวอ่านบาร์โค้ดแบบ CCD ที่ส่องแถบแสงสีแดงอ่านบาร์โค้ด 1 มิติ กับหัวอ่านแบบ Image-based ที่ใช้เลนส์และเซนเซอร์กล้องถ่ายภาพ QR Code",
             "caption": "ภาพที่ 5.1 ภาพผ่าโครงสร้างภายในเปรียบเทียบหัวอ่านบาร์โค้ดแบบ CCD (1 มิติ) กับแบบ Image-based (2 มิติ / QR Code)"
           },
@@ -2716,7 +2716,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img02_barcode_1d_2d_reflection.png",
+            "src": "images/units/unit05_06_img02_barcode_1d_2d_reflection.webp",
             "alt": "ภาพเปรียบเทียบบาร์โค้ด 1 มิติและ 2 มิติ พร้อมแผนภาพแสดงการยิงแสงสีแดงตกกระทบแถบสีดำที่ดูดกลืนแสงและช่องสีขาวที่สะท้อนแสงกลับเข้าเซนเซอร์แปลงเป็นคลื่นสัญญาณไฟฟ้าสูงต่ำ",
             "caption": "ภาพที่ 5.2 เปรียบเทียบบาร์โค้ด 1 มิติกับ 2 มิติ และกลไกการดูดกลืนแสงของแถบสีดำกับการสะท้อนแสงของช่องสีขาวแปลงเป็นคลื่นสัญญาณไฟฟ้าสูง–ต่ำ"
           },
@@ -2835,7 +2835,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img03_ccd_vs_imager_internals.png",
+            "src": "images/units/unit05_06_img03_ccd_vs_imager_internals.webp",
             "alt": "ภาพผ่าโครงสร้างเปรียบเทียบหัวอ่านแบบ CCD ที่ใช้หลอดไฟ LED สีแดงเรียงกันและมีแถวเซนเซอร์เรียงเป็นเส้นตรงเส้นเดียว กับหัวอ่านแบบ Image-based ที่ใช้เลนส์กล้องและเซนเซอร์รับภาพแบบพื้นที่ CMOS",
             "caption": "ภาพที่ 5.3 เปรียบเทียบกลไกภายใน: หัวอ่าน CCD (ซ้าย) จับภาพ 1 เส้นแนวนอนผ่านแถวเซนเซอร์เส้นตรง ส่วน Image-based (ขวา) ถ่ายภาพทั้งพื้นที่ด้วยเซนเซอร์ CMOS"
           },
@@ -2940,7 +2940,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img04_qrcode_finder_and_recovery.png",
+            "src": "images/units/unit05_06_img04_qrcode_finder_and_recovery.webp",
             "alt": "ภาพแสดงโครงสร้างกรอบสี่เหลี่ยมซ้อนกัน 3 มุม Finder Pattern ของ QR Code ที่ช่วยให้สแกนได้ทุกองศา และการกู้คืนข้อมูล Error Correction แม้มีคราบเปื้อนหรือโลโก้บังตรงกลาง",
             "caption": "ภาพที่ 5.4 กรอบสี่เหลี่ยมซ้อนกัน 3 มุม (Finder Pattern) ช่วยปรับภาพ QR Code ที่เอียงให้ตั้งตรงได้ทุกองศา และระบบ Error Correction ช่วยกู้คืนข้อมูลที่เปื้อนเสียหาย"
           },
@@ -3088,7 +3088,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img05_wireless_scanner_cutaway.png",
+            "src": "images/units/unit05_06_img05_wireless_scanner_cutaway.webp",
             "alt": "ภาพผ่าโครงสร้างภายในของเครื่องอ่านบาร์โค้ดแบบไร้สาย แสดงหัวอ่าน ชิปถอดรหัส ชิปหน่วยความจำ โมดูลส่งคลื่นวิทยุ แบตเตอรี่ลิเทียมไอออนในด้ามจับ พร้อมแท่นชาร์จ Cradle และตัวรับสัญญาณ USB Dongle",
             "caption": "ภาพที่ 5.5 โครงสร้างภายในเครื่องอ่านบาร์โค้ดแบบไร้สาย แสดง Scan Engine, Decoder, Flash Memory, โมดูลวิทยุ, แบตเตอรี่ Li-ion พร้อมแท่นชาร์จ Cradle และ USB Dongle"
           },
@@ -3212,7 +3212,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img06_wireless_modes_inventory.png",
+            "src": "images/units/unit05_06_img06_wireless_modes_inventory.webp",
             "alt": "ภาพเปรียบเทียบการทำงาน 2 โหมดของเครื่องอ่านไร้สาย ได้แก่ โหมดส่งข้อมูลเข้าจอคอมพิวเตอร์ทันทีที่จุดชำระเงิน และโหมดเก็บข้อมูลในหน่วยความจำขณะเดินตรวจนับสต็อกในโกดังไกลๆ แล้วจึงนำกลับมาอัปโหลดเข้าโปรแกรม Excel",
             "caption": "ภาพที่ 5.6 เปรียบเทียบโหมดส่งข้อมูลทันที (ซ้าย: อยู่ในระยะสัญญาณ) กับโหมดเก็บข้อมูลในเครื่อง (ขวา: เดินนับสต็อกในโกดังไกลแล้วนำกลับมาอัปโหลดเข้าตาราง)"
           },
@@ -3295,7 +3295,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img07_fixed_scanners_four_types.png",
+            "src": "images/units/unit05_06_img07_fixed_scanners_four_types.webp",
             "alt": "ภาพถ่ายสมจริงแสดงเครื่องอ่านบาร์โค้ดแบบฝังตัวทั้ง 4 ประเภท ได้แก่ แบบตั้งโต๊ะ Presentation แบบฝังในเคาน์เตอร์ Bioptic แบบติดตั้งข้างสายพานอุตสาหกรรม Fixed-mount และโมดูลฝังในตู้บริการตนเองและประตูรถไฟฟ้า Embedded",
             "caption": "ภาพที่ 5.7 เครื่องอ่านบาร์โค้ดแบบฝังตัว 4 ประเภท: ตั้งโต๊ะ Presentation (ซ้ายบน), ฝังเคาน์เตอร์ Bioptic (ขวาบน), ติดตั้งสายพาน Fixed-mount (ซ้ายล่าง) และโมดูลฝังในตู้/ประตูรถไฟฟ้า Embedded (ขวาล่าง)"
           },
@@ -3388,7 +3388,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit05_06_img08_fixed_scanner_settings.png",
+            "src": "images/units/unit05_06_img08_fixed_scanner_settings.webp",
             "alt": "แผนภาพแสดงเทคนิคการตั้งค่าเครื่องอ่านแบบฝังตัวบนสายพาน ได้แก่ การตั้งเวลาหน่วง Same-code Delay เพื่อป้องกันการอ่านกล่องใบเดิมซ้ำ และการปรับมุมหัวอ่านเอียงเล็กน้อยเพื่อลดแสงสะท้อนจากผิวมันวาว",
             "caption": "ภาพที่ 5.8 การตั้งเวลาหน่วง Same-code Delay กันอ่านกล่องเดิมซ้ำ (ซ้าย) และการเอียงหัวอ่าน 10–15 องศาเพื่อลดแสงสะท้อนจากผิวมันวาวแทนการตั้งฉาก 90 องศา (ขวา)"
           },
@@ -3669,7 +3669,7 @@
         "blocks": [
           {
             "type": "image",
-            "src": "images/units/unit07_08_img01_hero_qrcode_tech.png",
+            "src": "images/units/unit07_08_img01_hero_qrcode_tech.webp",
             "alt": "ภาพถ่ายสมจริงของการสแกน QR Code ด้วยสมาร์ตโฟนและเครื่องอ่านบาร์โค้ด 2 มิติ พร้อมกราฟิกแสดงโครงสร้างตารางโมดูลและการถอดรหัสข้อมูลดิจิทัล",
             "caption": "ภาพที่ 7.1 การสแกนรหัสภาพ 2 มิติ (QR Code) ด้วยกล้องสมาร์ตโฟนและเครื่องอ่านแบบ Image-based พร้อมโครงสร้างตารางโมดูล"
           },
@@ -3824,7 +3824,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img02_data_capacity_modes.png",
+            "src": "images/units/unit07_08_img02_data_capacity_modes.webp",
             "alt": "ภาพเปรียบเทียบขนาดและจำนวนตารางโมดูลของ QR Code ที่เพิ่มขึ้นตามชนิดของข้อมูล ตั้งแต่โหมดตัวเลขล้วนขนาดเล็ก โหมดภาษาอังกฤษ ไปจนถึงโหมดภาษาไทยที่มีตารางโมดูลละเอียดและขนาดใหญ่ขึ้น",
             "caption": "ภาพที่ 7.2 ความหนาแน่นของตารางโมดูล QR Code ที่เพิ่มขึ้นตามชนิดข้อมูล จากตารางหยาบ 21×21 (ซ้าย) ไปจนถึงตารางละเอียด 33×33 (ขวา)"
           },
@@ -3967,7 +3967,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img03_qrcode_anatomy_six_parts.png",
+            "src": "images/units/unit07_08_img03_qrcode_anatomy_six_parts.webp",
             "alt": "แผนภาพแยกสีแสดงส่วนประกอบโครงสร้างทั้ง 6 ส่วนของ QR Code ได้แก่ Finder Pattern 3 มุม Timing Pattern Alignment Pattern Format Information พื้นที่ข้อมูล และขอบว่าง Quiet Zone",
             "caption": "ภาพที่ 7.3 แผนภาพแยกสีโครงสร้าง QR Code 6 ส่วน: แดง = Finder Pattern 3 มุม, เขียวอมฟ้า = Timing Pattern, ม่วง = Alignment Pattern, ส้ม = Format Information, เทา/ขาว = พื้นที่ข้อมูล, ฟ้าอ่อน = ขอบว่าง Quiet Zone"
           },
@@ -4046,7 +4046,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img04_error_correction_experiment.png",
+            "src": "images/units/unit07_08_img04_error_correction_experiment.webp",
             "alt": "ภาพเปรียบเทียบผลการสแกน QR Code 4 กรณี ได้แก่ ระดับ H ที่มีรอยเปื้อนตรงกลางแต่ยังสแกนผ่าน กรณีที่มุม Finder Pattern ถูกบังทำให้สแกนไม่ติด กรณีระดับ H ที่วางโลโก้ตรงกลางแล้วสแกนผ่าน และระดับ L ที่วางโลโก้ทับแล้วสแกนไม่ติด",
             "caption": "ภาพที่ 7.4 การทดลองสแกน 4 กรณี: (1) ระดับ H เปื้อนกาแฟตรงกลางยังอ่านผ่าน (2) มุม Finder ถูกบังอ่านไม่ได้ (3) ระดับ H วางโลโก้ตรงกลางอ่านผ่าน (4) ระดับ L ถูกบังเกินขีดจำกัดอ่านไม่ติด"
           },
@@ -4090,7 +4090,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img05_qr_family_variants.png",
+            "src": "images/units/unit07_08_img05_qr_family_variants.webp",
             "alt": "ภาพถ่ายสมจริงเปรียบเทียบการนำไปใช้งานของ QR Code รูปแบบต่างๆ ได้แก่ Model 2 มาตรฐานบนป้ายทั่วไป Micro QR ขนาดจิ๋วที่มีมุมเดียวบนแผงวงจรอิเล็กทรอนิกส์ และ rMQR ทรงสี่เหลี่ยมผืนผ้าแคบยาวบนหลอดยาและสายไฟ",
             "caption": "ภาพที่ 7.5 ครอบครัว QR Code ในงานจริง: Model 2 มาตรฐาน 3 มุมบนป้ายตั้งโต๊ะ (ซ้าย), Micro QR มุมเดียวบนไมโครชิปแผงวงจร (กลาง) และ rMQR ทรงสี่เหลี่ยมผืนผ้าแคบยาวบนหลอดยาและสายไฟ (ขวา)"
           },
@@ -4199,7 +4199,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img06_five_qr_readers.png",
+            "src": "images/units/unit07_08_img06_five_qr_readers.webp",
             "alt": "ภาพถ่ายสมจริงของอุปกรณ์อ่าน QR Code ทั้ง 5 ชนิดเรียงกันบนโต๊ะทำงาน ได้แก่ สมาร์ตโฟน เครื่องอ่านบาร์โค้ดมือถือแบบ Image-based เครื่องอ่านแบบตั้งโต๊ะฝังตัว คอมพิวเตอร์พกพาสำหรับคลังสินค้า และกล้องเว็บแคมต่อกับคอมพิวเตอร์",
             "caption": "ภาพที่ 7.6 อุปกรณ์อ่าน QR Code ทั้ง 5 ชนิดเรียงจากซ้ายไปขวา: สมาร์ตโฟน, เครื่องอ่านมือถือ Image-based, เครื่องตั้งโต๊ะ/ฝังตัว, คอมพิวเตอร์พกพาอุตสาหกรรม และกล้องเว็บแคมต่อคอมพิวเตอร์"
           },
@@ -4383,7 +4383,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img07_qr_troubleshooting.png",
+            "src": "images/units/unit07_08_img07_qr_troubleshooting.webp",
             "alt": "ภาพแสดงการแก้ไขปัญหาเมื่อสแกน QR Code ไม่ติด ได้แก่ การเพิ่มความสว่างหน้าจอมือถือและเอียงหลบแสงสะท้อน การเว้นขอบว่างสีขาว Quiet Zone รอบรหัส และการเลี่ยงป้าย QR กลับสีพื้นดำจุดขาว",
             "caption": "ภาพที่ 7.7 แนวทางแก้ปัญหาสแกนไม่ติดที่พบบ่อย: เพิ่มความสว่างจอและเอียงหลบแสงสะท้อน (ซ้าย), เว้นขอบขาว Quiet Zone อย่างน้อย 4 ช่อง (กลาง) และใช้จุดสีเข้มบนพื้นขาว (ขวา)"
           },
@@ -4448,7 +4448,7 @@
           },
           {
             "type": "image",
-            "src": "images/units/unit07_08_img08_qr_security_quishing.png",
+            "src": "images/units/unit07_08_img08_qr_security_quishing.webp",
             "alt": "ภาพถ่ายสมจริงเตือนภัยความปลอดภัยในการสแกน QR Code แสดงสติกเกอร์ QR Code ปลอมที่ถูกนำมาแอบแปะทับป้ายร้านค้า และการตรวจสอบชื่อลิงก์เว็บไซต์และชื่อบัญชีผู้รับเงินบนหน้าจอสมาร์ตโฟนก่อนกดยืนยัน",
             "caption": "ภาพที่ 7.8 ระวังภัย Quishing: สังเกตสติกเกอร์ QR Code ปลอมที่แอบแปะทับป้ายจริง และตรวจสอบชื่อเว็บไซต์หรือชื่อบัญชีผู้รับเงินบนจอมือถือทุกครั้งก่อนยืนยัน"
           },

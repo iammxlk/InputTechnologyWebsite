@@ -101,8 +101,17 @@ for (const hf of htmlFiles) {
 
 for (const f of jsFiles) {
   const src = read(f);
-  for (const m of src.matchAll(/href="#(icon-[a-z-]+)"/g)) if (!iconIds.has(m[1])) fail(`${f} references missing ${m[1]}`);
-  for (const m of src.matchAll(/icon\("([a-z-]+)"/g)) if (!iconIds.has(`icon-${m[1]}`)) fail(`${f} icon("${m[1]}") not in sprite`);
+  const isAdminOnly = f === "js/admin.js" || f === "js/admin-charts.js";
+  const targetIconSet = isAdminOnly
+    ? iconsByHtml.get("admin.html") || iconIds
+    : iconsByHtml.get("index.html") || iconIds;
+  const targetLabel = isAdminOnly ? "admin.html" : "index.html";
+  for (const m of src.matchAll(/href="#(icon-[a-z-]+)"/g)) {
+    if (!targetIconSet.has(m[1])) fail(`${f} references missing ${m[1]} in ${targetLabel}`);
+  }
+  for (const m of src.matchAll(/icon\("([a-z-]+)"/g)) {
+    if (!targetIconSet.has(`icon-${m[1]}`)) fail(`${f} icon("${m[1]}") not in ${targetLabel} sprite`);
+  }
   const legacy = (src.match(/<(polyline|polygon|ellipse)\b/g) || []).length;
   if (legacy && f !== "js/certificate.js") notes.push(`${f}: ${legacy} inline <polyline>/<polygon> shapes outside the sprite`);
 }

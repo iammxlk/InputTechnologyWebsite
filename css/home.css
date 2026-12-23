@@ -245,8 +245,7 @@
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
-/* หมอกม่วงใต้กริด: radial-gradient ซ้อนหลายชั้น + blur 40px
-   แถบบนกำหนดขนาดเป็น px ให้ม่วงเข้มอยู่ใต้ขอบขั้นบันไดเสมอ ไม่ขึ้นกับความสูงของโซน */
+/* หมอกม่วงใต้กริด: radial-gradient ซ้อนหลายชั้นไล่ขอบนุ่มแบบไม่ต้องเบลอเต็มหน้าจอ */
 .glass-fog {
   position: absolute;
   inset: 40px 0 0;
@@ -261,7 +260,6 @@
     radial-gradient(80% 36% at 50% 62%, var(--fog-deep), transparent 74%),
     radial-gradient(60% 30% at 12% 40%, var(--fog-mid), transparent 72%),
     radial-gradient(70% 34% at 88% 30%, var(--fog-soft), transparent 74%);
-  filter: blur(40px);
   pointer-events: none;
   will-change: transform;
   animation: fog-drift 26s ease-in-out infinite alternate;
@@ -303,6 +301,7 @@
   gap: 2px;
   align-content: start;
   overflow: hidden;
+  contain: layout style paint;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   pointer-events: none;
 }
@@ -321,10 +320,9 @@
   animation-delay: calc((14 - var(--wave, 0)) * 45ms);
 }
 
-/* แถวบนสุดซ้อนทับเส้นไกด์ จึงเบลอฉากหลังจริง */
+/* แถวขอบบนเน้นเส้นขอบสว่างขึ้นโดยไม่ซ้อน backdrop-filter หลายสิบชั้น */
 .glass-tile.is-edge {
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  border-color: var(--glass-border);
 }
 
 .glass-tile.is-void {
@@ -468,11 +466,6 @@
   opacity: 0.55;
 }
 
-.lesson-card.is-tilting {
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
-  transition-duration: 90ms, var(--t-med), var(--t-med), var(--t-med);
-}
-
 .is-intro .lesson-card {
   animation: rise-in 520ms var(--ease-out) both;
 }
@@ -488,6 +481,23 @@
   background-color: var(--glass-bg-hover);
   border-color: var(--accent-soft);
   box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow-hover);
+}
+
+.lesson-card.is-tilting {
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.02);
+  transition-duration: 90ms, var(--t-med), var(--t-med), var(--t-med);
+}
+
+.lesson-card.is-locked {
+  cursor: default;
+}
+
+.lesson-card.is-locked:hover,
+.lesson-card.is-locked:focus-within,
+.lesson-card.is-locked.is-tilting {
+  transform: none;
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
 }
 
 .lesson-card.is-selected-unit {
@@ -776,7 +786,8 @@
   }
 
   .lesson-card:hover,
-  .lesson-card:focus-within {
+  .lesson-card:focus-within,
+  .lesson-card.is-tilting {
     transform: none;
   }
 
